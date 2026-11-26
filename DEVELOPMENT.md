@@ -2,6 +2,8 @@
 
 Installed and verified on Apple Silicon macOS, 26 November 2026.
 
+The altered ARP/SEQ desktop preview is now available: run `zsh tools/run-desktop.sh` from this workspace and open http://127.0.0.1:8790/ . See [desktop/README.md](desktop/README.md) for controls, tests and explicit unimplemented behavior. Its staging copy is `.tools/desktop-source/`; output is `build/desktop/`. The original upstream source remains unchanged.
+
 ## Locations
 
 All project-local paths below are relative to `/Users/gaz/Projects/omni-lfo-firmware`.
@@ -63,6 +65,6 @@ Emscripten, Rust and a native fm1-emu app were not installed: they are not requi
 - Browser WASM build passed with WASI SDK 25.
 - Built WASM instantiated in Node, booted, accepted note-on/off and rendered 100 audio blocks at 44.1 kHz successfully.
 - Existing `tests/fmini_app_test.c` compiled and passed: `fmini_app_test: ok`.
-- Full regression suite and hardware verification were not run for this tooling setup. No chord/harp feature code was implemented.
+- Full regression suite and hardware verification were not run for the initial tooling setup. The later desktop milestone adds UI previews only; chord/harp musical algorithms and the second sound part remain unimplemented.
 
 Sources: https://github.com/ruppert/fmini-1/blob/main/BUILDING.md and https://github.com/ruppert/fmini-1/blob/main/DEVELOPING.md .

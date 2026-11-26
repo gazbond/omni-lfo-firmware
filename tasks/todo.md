@@ -1,6 +1,8 @@
 # Build checklist
 
-No implementation started. Follow plan.md; split each stage into small source changes after the upstream audit.
+Desktop UI milestone implemented; musical engine work remains pending. Follow plan.md for the full instrument.
+
+- [x] **Desktop preview:** run FMini-1 locally with altered ARP/SEQ screens, preview-only knob values and builder/harmony placeholders. Host panel and compiled-audio tests pass. Browser interaction verification is pending due to the browser tool's approval-review usage limit.
 
 - [ ] **1. Baseline:** pin/build upstream; record actual commands, controls, storage and resource measurements.
 - [ ] **2. Two sounds:** prove six-note chord synth plus mono harp with independent patches. Verify CPU/RAM and voice ownership.

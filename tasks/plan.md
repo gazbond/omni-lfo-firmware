@@ -83,4 +83,4 @@ Six chord notes plus mono harp play reliably; notes match the edited harmony; ti
 Source: https://github.com/ruppert/fmini-1
 UI reference: https://ruppert.github.io/fmini-1/manual/fm1/
 
-Source code is not present yet. Hardware capacity and exact integration remain unverified. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
+Pinned FMini-1 source and baseline builds are now available locally; see ../DEVELOPMENT.md. The desktop UI milestone runs the existing synth with replacement ARP/SEQ preview pages, editable UI-only values, and builder/harmony placeholders; see ../desktop/README.md. New musical algorithms, the second synth and hardware capacity remain unimplemented/unverified. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
