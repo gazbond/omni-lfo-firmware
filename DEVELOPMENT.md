@@ -1,0 +1,68 @@
+# Local development setup
+
+Installed and verified on Apple Silicon macOS, 26 November 2026.
+
+## Locations
+
+All project-local paths below are relative to `/Users/gaz/Projects/omni-lfo-firmware`.
+
+| Location | Contents |
+|---|---|
+| `.tools/venv/` | Isolated Python 3.9.6 environment, Pillow 11.3.0 and fontTools 4.60.2 |
+| `.tools/jieli/toolchain/` | Symlink to JieLi Linux toolchain 20260730.1 (pi32v2 clang 4.0.1) |
+| `.tools/ac79-sdk/` | Official AC79 SDK tag AC79NN_SDK_V1.2.1_2023-12-13 |
+| `.tools/wasi-sdk-25.0-arm64-macos/` | Active browser-build compiler, matching upstream scripts |
+| `.tools/wasi-sdk-34.0-arm64-macos/` | Initial SDK download, retained but inactive; incompatible with upstream's older target/header layout |
+| `.tools/*.log` | Setup build and focused-test logs |
+| `upstream/fmini-1/` | Unmodified upstream checkout and engine submodule |
+| `upstream/fmini-1/build/` | Firmware, generated headers and test output |
+| `upstream/fmini-1/build/browser/` | Locally built browser simulator |
+| `tools/dev-env.sh` | Environment activation; source it from zsh or bash |
+
+`.tools/` and `upstream/` are excluded by the workspace `.gitignore`. Downloads are retained in `.tools/`. Nothing was added to global shell startup files.
+
+## Build and preview
+
+From the workspace root:
+
+```sh
+source tools/dev-env.sh
+cd upstream/fmini-1
+./build.sh
+OUT=build/browser sh web/emu/build_wasi.sh
+python -m http.server --bind 127.0.0.1 -d build/browser 8790
+```
+
+Open http://localhost:8790/ after starting the server. The server is not started automatically by this setup.
+
+## System tools and changes
+
+Git, Apple Clang, Python, Node.js, Homebrew and Docker Desktop already existed. Docker Desktop was started. The build pulled `debian:bookworm-slim` into Docker-managed storage (image digest `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e`).
+
+Homebrew installed libraqm and its font/layout dependencies, plus jpeg-turbo. pkgconf was upgraded; Homebrew also upgraded its dependent ruby-build and dependencies including OpenSSL, readline, autoconf, m4 and CA certificates. These live under `/opt/homebrew` and are shared system tools, outside this workspace. Homebrew reported unlinking the previous OpenSSL 3 prefix while linking OpenSSL 4.
+
+Pillow was rebuilt from source for arm64 with `raqm=enable`, using Homebrew headers/libraries. The default Python 3.9 wheel could not find its text-layout dependencies in build subprocesses. The source build fixes that without library-path shell workarounds.
+
+Emscripten, Rust and a native fm1-emu app were not installed: they are not required for the selected FMini-1 firmware + WASI simulator build. The separate binary emulator remains available at https://joakimeriksson.github.io/fm1-emu/ . MIDI flashing packages are optional and were not installed. No device firmware was flashed.
+
+## Revisions and integrity
+
+- FMini-1: `c39e186699a6478502267210579bda81480e3823` (v2.6.7).
+- Felucca-Engines submodule: `c46e0086f69bdc26df1cd144dca9e683cc4531dd`.
+- AC79 SDK: `d179b4484759423312073f5fbb232501aa491047`.
+- All three required SDK packaging files matched upstream's SHA-256 values.
+- JieLi archive SHA-256: `a1545cddbc451a06bac43eb5cd96d831470c42a97c5c0b1f98879a20fc7647bd` (recorded locally; upstream's tool-fetch script uses a moving official download).
+- WASI 25 archive SHA-256: `e1e529ea226b1db0b430327809deae9246b580fa3cae32d31c82dfe770233587` (recorded locally).
+- WASI 34 archive matched its published release checksum; active SDK is 25.
+
+## Verification
+
+- JieLi compiler ran successfully inside Docker.
+- Pillow RAQM feature check passed in parent and child Python processes.
+- Unchanged FMini-1 firmware build passed, including image/RAM/pool checks. Package: `upstream/fmini-1/build/fmini-1-fm1-2.6.7.fwsc`.
+- Browser WASM build passed with WASI SDK 25.
+- Built WASM instantiated in Node, booted, accepted note-on/off and rendered 100 audio blocks at 44.1 kHz successfully.
+- Existing `tests/fmini_app_test.c` compiled and passed: `fmini_app_test: ok`.
+- Full regression suite and hardware verification were not run for this tooling setup. No chord/harp feature code was implemented.
+
+Sources: https://github.com/ruppert/fmini-1/blob/main/BUILDING.md and https://github.com/ruppert/fmini-1/blob/main/DEVELOPING.md .
