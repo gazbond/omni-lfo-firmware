@@ -5,7 +5,7 @@
 #define OMNI_SEQUENCE_H
 #include <stdint.h>
 enum { OS_PLAY, OS_REST, OS_TIE };
-typedef struct { uint8_t degree, beats, notes, mode, inversion; } os_step_t;
+typedef struct { uint8_t degree, beats, notes, mode, inversion, borrow; } os_step_t;
 static os_step_t os_steps[16];
 static uint8_t os_ready, os_length_requested = 8, os_length = 8;
 static uint8_t os_key, os_minor;
@@ -31,7 +31,7 @@ static void os_init(void)
     static const uint8_t degrees[4] = {0, 5, 3, 4};
     uint32_t i;
     if (os_ready) return;
-    for (i = 0; i < 16; i++) os_steps[i] = (os_step_t){degrees[i % 4], 4, 3, OS_PLAY,0};
+    for (i = 0; i < 16; i++) os_steps[i] = (os_step_t){degrees[i % 4], 4, 3, OS_PLAY,0,0};
     os_ready = 1;
 }
 
@@ -46,6 +46,7 @@ static uint8_t os_resolve(const os_step_t *s, uint8_t *notes)
         if (note < 0 || note > 127) return 0;
         notes[i] = (uint8_t)note;
     }
+    if(s->borrow) notes[1]=(uint8_t)(notes[1]+(notes[1]-notes[0]==4 ? -1 : 1));
     for(i=0;i<s->inversion && i<count-1;i++) {
         uint32_t raised=notes[0]+12;
         while(raised<=notes[count-1]) raised+=12;

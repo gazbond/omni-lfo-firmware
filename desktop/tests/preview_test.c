@@ -64,6 +64,8 @@ int main(int argc, char **argv)
         omni_open(OMNI_BUILD);
         omni_turn(0,1); omni_turn(1,1);
         omni_chord_name(2,name); assert(!strcmp(name,"G7"));
+        omni_turn(6,1); omni_chord_name(2,name); assert(!strcmp(name,"Gm7"));
+        omni_turn(6,-1); omni_chord_name(2,name); assert(!strcmp(name,"G7"));
         omni_turn(5,2); assert(os_steps[2].inversion==2);
         omni_chord_name(2,name); assert(!strcmp(name,"G7"));
         omni_turn(1,-1); assert(os_steps[2].inversion==2);
@@ -87,8 +89,8 @@ int main(int argc, char **argv)
             }
         os_key=os_minor=0; os_transpose=0;
         omni_harmony[0]=omni_harmony[1]=omni_harmony[2]=0;
-        os_steps[0]=(os_step_t){0,4,3,OS_PLAY,0};
-        os_steps[2]=(os_step_t){3,4,3,OS_PLAY,0};
+        os_steps[0]=(os_step_t){0,4,3,OS_PLAY,0,0};
+        os_steps[2]=(os_step_t){3,4,3,OS_PLAY,0,0};
         omni_open(OMNI_OFF);
     }
     TSEL->p[P_AMODE] = 0;
@@ -182,7 +184,7 @@ int main(int argc, char **argv)
     }
     ui.force = 1; fa_draw(); dump(out, 100);
     fturn(EN_SELECT,20-omni_cursor);
-    for(int option=0;option<11;option++) {
+    for(int option=0;option<12;option++) {
         char label[32]; omni_seq_option(option,label);
         assert(label[0] && text_w(&AF_X,label)<=94);
     }
