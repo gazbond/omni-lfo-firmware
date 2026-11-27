@@ -196,7 +196,12 @@ int main(int argc, char **argv)
     fturn(EN_K1, -1000); assert(omni_harp[0] == 0);
     ui.force = 1; fa_draw(); dump(out, 101);
     fpress(B_REC); assert(omni_page == OMNI_BUILD);
-    assert(omni_return == OMNI_HARP);
+    {
+        int slot=omni_seq[0];
+        fpress(B_REC); assert(omni_page==OMNI_SEQ && omni_seq_view==1 && omni_seq[0]==slot);
+        fpress(B_REC); assert(omni_page==OMNI_BUILD && omni_seq[0]==slot);
+    }
+    assert(omni_return == OMNI_SEQ); /* REC returned through slot options. */
     ui.force = 1; fa_draw(); dump(out, 102);
     fpress(B_SEQ);
     fpress(B_SEQ); fpress(B_SEQ); fturn(EN_SELECT,4); fturn(EN_ALGO,1);

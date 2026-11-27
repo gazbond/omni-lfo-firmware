@@ -77,3 +77,5 @@ BORROW is stored per step (OFF by default). Select BORROW on SEQ or in the build
 Press SEQ once for the grid, again for SLOT OPTIONS, again for GLOBAL OPTIONS, then again to return to the grid. SELECT stays within the current view; on the grid it only visits active slots. ALGORITHM edits the selected slot degree or highlighted option. REC continues to open the selected slot's chord builder.
 
 Slot options: degree, beats, voicing, PLAY/REST/TIE, inversion, borrow and builder. Global options: level, length, harp mode, tempo and harmony. The grid knobs remain level/degree/beats/length. Slot-options knobs are degree/voicing/inversion/borrow; global-options knobs are level/length/harp mode/tempo. This supersedes the earlier focus-dependent banks and combined options menu.
+
+REC toggles between the selected slot’s chord builder and SLOT OPTIONS. The selected slot is preserved on each press.

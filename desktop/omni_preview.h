@@ -183,7 +183,10 @@ static int omni_preview_input(uint32_t pressed)
         return 1;
     }
     if ((pressed >> panel.btn[B_REC]) & 1u) {
-        omni_open(OMNI_BUILD);
+        if(omni_page==OMNI_BUILD) {
+            omni_open(OMNI_SEQ);
+            omni_seq_view=1; omni_cursor=OMNI_SLOT_FOCUS[0];
+        } else omni_open(OMNI_BUILD);
         return 1;
     }
     if ((pressed >> panel.btn[B_PLAY]) & 1u) {
