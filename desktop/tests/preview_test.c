@@ -91,6 +91,23 @@ int main(int argc, char **argv)
     assert(!TSEL->p[P_AMODE] && !fa_ar);
     fpress(B_SEQ);
     assert(!fa_sq && !fa_sc && !song.playing && !transport_req);
+    assert(omni_cursor==2);
+    fturn(EN_SELECT,1); assert(omni_seq[0]==4);
+    {
+        int degree=os_steps[3].degree;
+        fturn(EN_ALGO,1); assert(os_steps[3].degree==degree+1);
+        assert(omni_seq[0]==4 && omni_cursor==3);
+    }
+    fturn(EN_SELECT,-1); assert(omni_seq[0]==3);
+    fturn(EN_SELECT,18); assert(omni_cursor==20);
+    {
+        int notes=os_steps[2].notes,tempo=os_bpm,mode=oh_mode;
+        fturn(EN_K2,1); assert(os_steps[2].notes==notes+1 && omni_cursor==20);
+        fturn(EN_K3,-1); assert(oh_mode==mode-1 && omni_cursor==20);
+        fturn(EN_K4,1); assert(os_bpm==tempo+1 && omni_cursor==20);
+        fturn(EN_K2,-1); fturn(EN_K3,1); fturn(EN_K4,-1);
+    }
+    fturn(EN_SELECT,-18); assert(omni_cursor==2 && omni_seq[0]==3);
     fturn(EN_K1,-128);
     assert(os_chord_level==0 && omni_seq[0]==3);
     fturn(EN_K1,128);
@@ -163,7 +180,7 @@ int main(int argc, char **argv)
     assert(omni_return == OMNI_HARP);
     ui.force = 1; fa_draw(); dump(out, 102);
     fpress(B_SEQ);
-    fturn(EN_SELECT, 4); fturn(EN_ALGO, 1);
+    fturn(EN_SELECT, 24-omni_cursor); fturn(EN_ALGO, 1);
     assert(omni_page == OMNI_HARMONY);
     ui.force = 1; fa_draw(); dump(out, 103);
     fpress(B_HOME); assert(omni_page == OMNI_OFF);

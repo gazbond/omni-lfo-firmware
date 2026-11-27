@@ -93,3 +93,5 @@ https://www.native-instruments.com/fileadmin/ni_media/downloads/manuals/kontakt/
 The documented script uses two keyboard notes as sweep bounds, interpolated velocity, fill-period timing or adjustable rate, hold, note duration, and glissando/bisbigliando modes. Desktop implements GLISS (default), BISB and retained LFO modes, fill-period or fixed inter-note timing, numeric bounds and interpolated boundary velocities. Keyboard boundary capture and polyphonic glissandi remain pending. Preserve chord-following note pools, main-instrument sound, and automatic transport as project requirements. This is a behavior reference, not imported Kontakt code.
 
 Builder next: root latch, keyboard add/remove (six notes maximum), clear note feedback and audition. Current K1 degree / K2 size / K3 step / K4 mode controls are all wired; manual capture remains pending.
+
+SEQ navigation: SELECT traverses the 16 slots and options; ALGORITHM edits the focused value (degree on a slot). Two focus-dependent knob banks: level/degree/beats/length and level/voicing/harp-mode/tempo. The meaning of the requested “algo” is provisionally harp mode, pending clarification.

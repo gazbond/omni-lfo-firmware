@@ -15,7 +15,7 @@ Then open http://127.0.0.1:8790/ and click the page to enable audio. Use the dis
 | ARP | Open/close Harp; K1 offset, K2 depth, K3 rate, K4 shape |
 | SEQ | Open/close Chord Sequencer; K1 chord level (zero is OFF), K2 degree, K3 beats, K4 sequence length |
 | REC | Edit selected step degree/size; keyboard capture and store actions remain pending |
-| SELECT + ALGORITHM | Select/edit fields or navigate to Harmony/Builder/Back; extra SEQ fields are VOICING, STEP MODE, TEMPO and EDIT STEP |
+| SELECT + ALGORITHM | Select/edit fields or navigate to Harmony/Builder/Back; SEQ selects slots and options; ALGORITHM edits the selection |
 | PLAY | Start both chord pattern and automatic harp, or stop and release their notes |
 | HOME / sound-page buttons | Leave the preview and return to normal synthesis controls |
 
@@ -62,4 +62,6 @@ The browser preview uses a separate local-storage key from the standard FMini-1 
 
 License: GPL-3.0-only. Derived UI primitives and synth source: Guilherme Ruppert's [FMini-1](https://github.com/ruppert/fmini-1), based on Leo Kuroshita / Hügelton Instruments' Felucca. Upstream license and attribution files remain in the checkout and staging source.
 
-SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT + ALGORITHM → EDIT STEP selects a slot; builder K3 also selects it.
+SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT moves through all 16 slots, then LEVEL, DEGREE, BEATS, LENGTH, VOICING, HARP ALGO, TEMPO, STEP MODE, HARMONY and BUILDER. ALGORITHM edits the selected slot’s degree or option. Builder K3 also selects a slot. Inactive slots can be edited but play only when included by length.
+
+SEQ knob banks follow focus: slots and basic options use K1 level / K2 degree / K3 beats / K4 length. VOICING, HARP ALGO and TEMPO use K1 level / K2 voicing / K3 harp mode / K4 tempo. Knobs preserve SELECT focus. ALGORITHM opens selected Harmony/Builder entries.
