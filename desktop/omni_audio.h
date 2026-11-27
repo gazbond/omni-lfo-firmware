@@ -21,6 +21,7 @@ static void omni_follow_main_sound(void)
         t->p[P_MUTE]=0; t->p[P_VOICE]=part==1 ? V_POLY : V_MONO;
         t->p[P_AMODE]=t->p[P_AHOLD]=0;
         t->p[P_LEVEL]=(int16_t)clamp(trk[0].p[P_LEVEL]-(part==1 ? 16 : 8),0,127);
+        if(part==1) t->p[P_LEVEL]=(int16_t)(t->p[P_LEVEL]*os_chord_level/100);
         t->frel=trk[0].frel; t->mw=trk[0].mw;
         if(memcmp(fmini_patch[part],fmini_patch[0],FG_SIZE))
             fmini_set_patch(part,fmini_patch[0]);

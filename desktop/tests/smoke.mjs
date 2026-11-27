@@ -41,7 +41,8 @@ for(let i=0;i<180;i++) e.web_render(1024);
 function press(button) { e.web_buttons(1<<button); e.web_render(1024); e.web_buttons(0); e.web_render(1024); }
 function turn(role,n) { e.web_enc(role,n); e.web_render(1024); }
 press(9); // SEQ
-turn(3,-2); // select first step
+turn(0,9); turn(1,-2); // SELECT edit step, ALGORITHM selects first step
+turn(0,-9);
 turn(0,6); turn(1,3); // six-note diatonic voicing
 turn(5,-3); // first step = one beat
 turn(6,-6); // two-step loop

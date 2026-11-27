@@ -73,7 +73,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord + harp.</strong> SEQ opens chord steps; PLAY starts/stops both the progression and its automatic mono harp. Both parts follow the main instrument sound. ARP opens live sweep controls. K1 step, K2 degree, K3 beats, K4 length on SEQ; K1 offset, K2 depth, K3 rate, K4 shape on ARP. SELECT + ALGORITHM reach additional settings. REC edits the selected chord degree/size; manual keyboard note editing and save/recall are still pending.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord + harp.</strong> SEQ opens chord steps; PLAY starts/stops both the progression and its automatic mono harp. Both parts follow the main instrument sound. ARP opens live sweep controls. K1 chord level (OFF at zero), K2 degree, K3 beats, K4 length on SEQ; K1 offset, K2 depth, K3 rate, K4 shape on ARP. SELECT + ALGORITHM reach additional settings. SELECT + ALGORITHM also select the edit step on SEQ. REC opens the builder: K1 degree, K2 size, K3 step, K4 PLAY/REST/TIE; manual keyboard note editing and save/recall are still pending.</p>')
     page.write_text(html)
     run("node", str(ROOT / "desktop/tests/smoke.mjs"))
     print("Desktop preview ready:", OUT)

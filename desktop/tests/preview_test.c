@@ -91,12 +91,20 @@ int main(int argc, char **argv)
     assert(!TSEL->p[P_AMODE] && !fa_ar);
     fpress(B_SEQ);
     assert(!fa_sq && !fa_sc && !song.playing && !transport_req);
+    fturn(EN_K1,-128);
+    assert(os_chord_level==0 && omni_seq[0]==3);
+    fturn(EN_K1,128);
+    assert(os_chord_level==100);
     fpress(B_PLAY);
     events_block(32); /* PLAY now schedules a poly chord, not only a screen. */
     {
         uint32_t gates = 0;
         for (i = 0; i < NVOICE; i++) gates += trk[1].v[i].gate != 0;
         assert(gates == 3);
+        fturn(EN_K1,-128); events_block(32);
+        assert(trk[1].p[P_LEVEL]==0 && trk[2].p[P_LEVEL]>0 && os_note_count==3);
+        fturn(EN_K1,128); events_block(32);
+        assert(trk[1].p[P_LEVEL]>0);
         assert(trk[2].v[0].gate); /* Mono harp starts automatically with PLAY. */
         assert(!memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE));
     }
@@ -123,6 +131,13 @@ int main(int argc, char **argv)
     assert(!fa_sq_rec && !song.playing && !transport_req);
 #ifdef OMNI_PREVIEW_H
     assert(omni_page == OMNI_BUILD);
+    {
+        int old=omni_seq[0];
+        fturn(EN_K3,1); assert(omni_seq[0]==old+1);
+        fturn(EN_K4,1); assert(os_steps[omni_seq[0]-1].mode==OS_REST);
+        fturn(EN_K4,-1); assert(os_steps[omni_seq[0]-1].mode==OS_PLAY);
+        fturn(EN_K3,-1); assert(omni_seq[0]==old);
+    }
     fpress(B_SEQ);
     assert(omni_page == OMNI_SEQ);
     fturn(EN_K4, -100);

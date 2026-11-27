@@ -13,17 +13,17 @@ Then open http://127.0.0.1:8790/ and click the page to enable audio. Use the dis
 | Control | Desktop behavior |
 |---|---|
 | ARP | Open/close Harp; K1 offset, K2 depth, K3 rate, K4 shape |
-| SEQ | Open/close Chord Sequencer; K1 selected step, K2 degree, K3 beats, K4 sequence length |
+| SEQ | Open/close Chord Sequencer; K1 chord level (zero is OFF), K2 degree, K3 beats, K4 sequence length |
 | REC | Edit selected step degree/size; keyboard capture and store actions remain pending |
-| SELECT + ALGORITHM | Select/edit fields or navigate to Harmony/Builder/Back; extra SEQ fields are VOICING, STEP MODE and TEMPO |
+| SELECT + ALGORITHM | Select/edit fields or navigate to Harmony/Builder/Back; extra SEQ fields are VOICING, STEP MODE, TEMPO and EDIT STEP |
 | PLAY | Start both chord pattern and automatic harp, or stop and release their notes |
 | HOME / sound-page buttons | Leave the preview and return to normal synthesis controls |
 
-SEQ starts with C–Am–F–G repeated across eight active steps, four beats each at 120 BPM. K1 selects a step independently of the playhead; K2 edits its diatonic degree, K3 its beats, and K4 the pattern length (1–16). A cream border marks the edit selection; orange fill marks the playing step. SELECT reaches extra fields and ALGORITHM edits them: VOICING (triad/7th/9th/11th = 3–6 notes), STEP MODE (PLAY/REST/TIE), and TEMPO (30–300 BPM). Harmony's key, major/natural-minor scale and transpose affect generated chords. Chromatic entry remains unavailable.
+SEQ starts with C–Am–F–G repeated across eight active steps, four beats each at 120 BPM. K1 sets chord level (zero is OFF) independently of the playhead; K2 edits its diatonic degree, K3 its beats, and K4 the pattern length (1–16). A cream border marks the edit selection; orange fill marks the playing step. SELECT reaches extra fields and ALGORITHM edits them: VOICING (triad/7th/9th/11th = 3–6 notes), STEP MODE (PLAY/REST/TIE), and TEMPO (30–300 BPM). Harmony's key, major/natural-minor scale and transpose affect generated chords. Chromatic entry remains unavailable.
 
 Each step's chord and duration are captured when it begins. Live length changes apply at the old loop boundary, preserving hidden steps. A leading TIE is silent; other ties sustain the previous chord. REST releases it. Chord/tempo edits take effect on the next step entry. Settings remain session-only.
 
-Chord slots show chord names without slot numbers. Degree, voicing, key, scale and transpose changes update their names, including altered extensions. Long symbols wrap inside the slot. REC opens the selected step's degree/size editor and displays resolved note names.
+Chord slots show chord names without slot numbers. Degree, voicing, key, scale and transpose changes update their names, including altered extensions. Long symbols wrap inside the slot. REC opens the chord builder: K1 degree, K2 chord size, K3 edit step, K4 PLAY/REST/TIE. It displays resolved note names.
 
 The live keyboard, poly chords and mono harp have separate internal voice ownership. Both generated parts follow the main instrument's patch, envelopes, filter and modulation controls during playback, with reduced levels for headroom. Main preset/tuning changes refresh voices while preserving sequence time. STOP releases generated notes without cutting a same-pitch live key.
 
@@ -57,3 +57,5 @@ The browser preview uses a separate local-storage key from the standard FMini-1 
 - No device was flashed and no hardware timing claims are made.
 
 License: GPL-3.0-only. Derived UI primitives and synth source: Guilherme Ruppert's [FMini-1](https://github.com/ruppert/fmini-1), based on Leo Kuroshita / Hügelton Instruments' Felucca. Upstream license and attribution files remain in the checkout and staging source.
+
+SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT + ALGORITHM → EDIT STEP selects a slot; builder K3 also selects it.

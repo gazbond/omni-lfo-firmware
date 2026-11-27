@@ -11,6 +11,7 @@ static uint8_t os_ready, os_length_requested = 8, os_length = 8;
 static uint8_t os_key, os_minor;
 static int8_t os_transpose;
 static uint16_t os_bpm = 120;
+static uint8_t os_chord_level = 100;
 static volatile uint8_t os_request; /* 1 start from top, 2 stop */
 static uint8_t os_running, os_playhead, os_notes[6], os_note_count;
 static uint8_t os_step_beats;

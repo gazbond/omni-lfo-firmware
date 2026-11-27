@@ -14,8 +14,8 @@ ARP and SEQ open separate pages. Use FMini-1’s orange frames, dark panels, com
 
 | Page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
-| SEQ | Step | Degree | Beats per step | Sequence length |
-| Chord builder | Degree | Chord size | Selected note | Edit action |
+| SEQ | Chord level (0 = OFF) | Degree | Beats per step | Sequence length |
+| Chord builder (current) | Degree | Chord size | Edit step | PLAY / REST / TIE |
 | ARP / Harp | Sweep offset | Sweep depth | LFO rate | LFO shape |
 | Harmony | Key | Scale | Transpose | Diatonic/chromatic |
 
@@ -84,3 +84,12 @@ Source: https://github.com/ruppert/fmini-1
 UI reference: https://ruppert.github.io/fmini-1/manual/fm1/
 
 Pinned FMini-1 source and baseline builds are available locally; see ../DEVELOPMENT.md. As of 27 November, the desktop chord sequencer plays per-step 3–6-note diatonic chords on a reserved poly part with independent live-key ownership. PLAY/STOP, timing, REST/TIE, key/scale, tempo and loop-boundary length edits are implemented and tested; see ../desktop/README.md. Internal-clock events quantize to 32-sample blocks while retaining fractional beat phase. The desktop mono harp now runs automatically with PLAY; both generated parts follow the main instrument during playback. Chord slots display resolved names without numbers, and builder degree/size edits are wired. Manual keyboard editing, persistence, MIDI sync, clocked harp repetition and hardware capacity remain pending. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
+
+## Kontakt harp reference (pending confirmation)
+
+Likely reference: Native Instruments Kontakt Library Scripts, section 3.3 Harp Glissando:
+https://www.native-instruments.com/fileadmin/ni_media/downloads/manuals/kontakt/Kontakt_Factory_Library_Scripts_Manual_English_21062021.pdf
+
+The documented script uses two keyboard notes as sweep bounds, interpolated velocity, fill-period timing or adjustable rate, hold, note duration, and glissando/bisbigliando modes. Confirm the intended script before replacing the current LFO harp. Preserve chord-following note pools, main-instrument sound, and automatic transport as project requirements. This is a behavior reference, not imported Kontakt code.
+
+Builder next: root latch, keyboard add/remove (six notes maximum), clear note feedback and audition. Current K1 degree / K2 size / K3 step / K4 mode controls are all wired; manual capture remains pending.

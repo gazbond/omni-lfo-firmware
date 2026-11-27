@@ -14,7 +14,6 @@ static const char *const OMNI_DEG[] = {"I", "ii", "iii", "IV", "V", "vi", "vii"}
 static const char *const OMNI_KEY[] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 static const char *const OMNI_SHAPE[] = {"TRI", "SINE", "UP", "DOWN"};
 static const char *const OMNI_RATE[] = {"1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR"};
-static const char *const OMNI_EDIT[] = {"ROOT", "ADD", "REMOVE", "STORE", "CANCEL"};
 static const char *const OMNI_SIZE[] = {"TRIAD", "7TH", "9TH", "11TH"};
 static const char *const OMNI_MODE[] = {"PLAY", "REST", "TIE"};
 static void omni_sync_step(void)
@@ -24,6 +23,8 @@ static void omni_sync_step(void)
     omni_seq[2] = os_steps[omni_seq[0]-1].beats;
     omni_builder[0]=omni_seq[1];
     omni_builder[1]=os_steps[omni_seq[0]-1].notes-3;
+    omni_builder[2]=omni_seq[0];
+    omni_builder[3]=os_steps[omni_seq[0]-1].mode;
 }
 static void omni_chord_name(uint32_t index, char *b)
 {
@@ -81,6 +82,19 @@ static void omni_turn(uint32_t row, int32_t s)
                  omni_page == OMNI_BUILD ? omni_builder : omni_harmony;
     static const int16_t lo[4][4] = {{1,0,1,1}, {0,0,0,0}, {0,0,0,0}, {0,0,-12,0}};
     static const int16_t hi[4][4] = {{16,6,16,16}, {100,100,5,3}, {6,3,127,4}, {11,1,12,1}};
+    if(omni_page==OMNI_SEQ && row==0) {
+        os_chord_level=(uint8_t)clamp(os_chord_level+s,0,100);
+        omni_cursor=0; ui.force=1; return;
+    }
+    if((omni_page==OMNI_SEQ && row==9) || (omni_page==OMNI_BUILD && row==2)) {
+        omni_seq[0]=(int16_t)clamp(omni_seq[0]+s,1,omni_seq[3]);
+        omni_sync_step(); omni_cursor=(uint8_t)row; ui.force=1; return;
+    }
+    if(omni_page==OMNI_BUILD && row==3) {
+        os_step_t *step=&os_steps[omni_seq[0]-1];
+        step->mode=(uint8_t)clamp(step->mode+s,0,2);
+        omni_sync_step(); omni_cursor=3; ui.force=1; return;
+    }
     if(omni_page==OMNI_HARP && row>=5) {
         if(row==5) oh_low=(uint8_t)clamp(oh_low+s,0,oh_high);
         if(row==6) oh_high=(uint8_t)clamp(oh_high+s,oh_low,127);
@@ -152,7 +166,7 @@ static int omni_preview_input(uint32_t pressed)
         return 0;
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
-        uint32_t n = omni_page == OMNI_SEQ ? 9u : omni_page==OMNI_HARP ? 8u : 5u;
+        uint32_t n = omni_page == OMNI_SEQ ? 10u : omni_page==OMNI_HARP ? 8u : 5u;
         int32_t cursor = ((int32_t)omni_cursor + s % (int32_t)n + (int32_t)n) % (int32_t)n;
         omni_cursor = (uint8_t)cursor; ui.force = 1;
     }
@@ -170,7 +184,8 @@ static int omni_preview_input(uint32_t pressed)
 static void omni_value(uint32_t k, char *b)
 {
     if (omni_page == OMNI_SEQ) {
-        if (k == 1) str_cpy(b, OMNI_DEG[omni_seq[k]], 16);
+        if(k==0) { if(!os_chord_level) str_cpy(b,"OFF",4); else { fmt_int(b,os_chord_level); str_cpy(b+str_len(b),"%",2); } }
+        else if (k == 1) str_cpy(b, OMNI_DEG[omni_seq[k]], 16);
         else fmt_int(b, omni_seq[k]);
     } else if (omni_page == OMNI_HARP) {
         if (k == 2) str_cpy(b, OMNI_RATE[omni_harp[k]], 16);
@@ -179,8 +194,8 @@ static void omni_value(uint32_t k, char *b)
     } else if (omni_page == OMNI_BUILD) {
         if (k == 0) str_cpy(b, OMNI_DEG[omni_builder[k]], 16);
         else if (k == 1) str_cpy(b, OMNI_SIZE[omni_builder[k]], 16);
-        else if (k == 3) str_cpy(b, OMNI_EDIT[omni_builder[k]], 16);
-        else { str_cpy(b, OMNI_KEY[omni_builder[k] % 12], 16); fmt_int(b + str_len(b), omni_builder[k] / 12 - 1); }
+        else if (k == 3) str_cpy(b, OMNI_MODE[omni_builder[k]], 16);
+        else fmt_int(b,omni_seq[0]);
     } else {
         if (k == 0) str_cpy(b, OMNI_KEY[omni_harmony[k]], 16);
         else if (k == 1) str_cpy(b, omni_harmony[k] ? "MINOR" : "MAJOR", 16);
@@ -192,9 +207,9 @@ static void omni_value(uint32_t k, char *b)
 static void omni_preview_draw(void)
 {
     static const char *const titles[] = {"", "CHORD SEQUENCER", "HARP ARPEGGIATOR", "CHORD BUILDER", "HARMONY"};
-    static const char *const knobs[4][4] = {{"K1 STEP","K2 DEG","K3 BEATS","K4 LENGTH"},
+    static const char *const knobs[4][4] = {{"K1 LEVEL","K2 DEG","K3 BEATS","K4 LENGTH"},
         {"K1 OFFSET","K2 DEPTH","K3 RATE","K4 SHAPE"},
-        {"K1 DEG","K2 SIZE","K3 NOTE","K4 EDIT"},
+        {"K1 DEG","K2 SIZE","K3 STEP","K4 MODE"},
         {"K1 KEY","K2 SCALE","K3 TRANS","K4 ENTRY"}};
     const uint16_t bg = FA_RGB(0x1B,0x19,0x17);
     uint32_t i;
@@ -264,7 +279,8 @@ static void omni_preview_draw(void)
     } else if (omni_page == OMNI_SEQ && omni_cursor>=6) {
         if (omni_cursor==6) { str_cpy(b,"VOICING: ",16); str_cpy(b+str_len(b),OMNI_SIZE[os_steps[omni_seq[0]-1].notes-3],16); }
         else if (omni_cursor==7) { str_cpy(b,"STEP MODE: ",16); str_cpy(b+str_len(b),OMNI_MODE[os_steps[omni_seq[0]-1].mode],16); }
-        else { str_cpy(b,"TEMPO: ",16); fmt_int(b+str_len(b),os_bpm); }
+        else if(omni_cursor==8) { str_cpy(b,"TEMPO: ",16); fmt_int(b+str_len(b),os_bpm); }
+        else { str_cpy(b,"EDIT STEP: ",16); fmt_int(b+str_len(b),omni_seq[0]); }
         fa_ctext(120,189,&AF_X,b,FA_OR);
     } else fa_ctext(120, 189, &AF_X, omni_cursor < 4 ? "SELECT: MORE / ALGO: EDIT" :
         omni_page == OMNI_BUILD || omni_page == OMNI_HARMONY ? "ALGO: BACK" :
