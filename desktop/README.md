@@ -62,8 +62,10 @@ The browser preview uses a separate local-storage key from the standard FMini-1 
 
 License: GPL-3.0-only. Derived UI primitives and synth source: Guilherme Ruppert's [FMini-1](https://github.com/ruppert/fmini-1), based on Leo Kuroshita / Hügelton Instruments' Felucca. Upstream license and attribution files remain in the checkout and staging source.
 
-SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT moves through all 16 slots, then LEVEL, DEGREE, BEATS, LENGTH, VOICING, HARP ALGO, TEMPO, STEP MODE, HARMONY and BUILDER. ALGORITHM edits the selected slot’s degree or option. Builder K3 also selects a slot. Inactive slots can be edited but play only when included by length.
+SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT moves through all 16 slots, then LEVEL, DEGREE, BEATS, LENGTH, VOICING, HARP ALGO, TEMPO, STEP MODE, HARMONY, BUILDER and INVERSION. ALGORITHM edits the selected slot’s degree or option. Builder K3 also selects a slot. Inactive slots can be edited but play only when included by length.
 
 SEQ knob banks follow focus: slots and basic options use K1 level / K2 degree / K3 beats / K4 length. VOICING, HARP ALGO and TEMPO use K1 level / K2 voicing / K3 harp mode / K4 tempo. Knobs preserve SELECT focus. ALGORITHM opens selected Harmony/Builder entries.
 
-When SELECT reaches options, SEQ shows all ten options in a two-column menu with their current values. An orange row marks focus; ALGORITHM edits it or opens KEY/BUILD. Turning SELECT back into slots restores the chord grid. The selected chord remains the editing target while browsing options.
+When SELECT reaches options, SEQ shows all eleven options in a two-column menu with their current values. An orange row marks focus; ALGORITHM edits it or opens KEY/BUILD. Turning SELECT back into slots restores the chord grid. The selected chord remains the editing target while browsing options.
+
+Each step stores inversion 0 (ROOT) through note-count minus one. SEQ → INVERT or builder SELECT → INVERSION, then ALGORITHM, changes it. Each inversion moves the lowest note above the highest by whole octaves; extended chords may require more than one octave. Builder note names reflect the result; chord symbols retain their harmonic root. Changes sound on the next step entry. Reducing chord size clamps inversion. The harp retains the same chord pitch classes across its own range.
