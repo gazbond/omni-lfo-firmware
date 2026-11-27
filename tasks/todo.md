@@ -1,8 +1,9 @@
 # Build checklist
 
-Desktop UI milestone implemented; musical engine work remains pending. Follow plan.md for the full instrument.
+Desktop chord playback is implemented; remaining instrument work is listed below. Follow plan.md for the full instrument.
 
-- [x] **Desktop preview:** run FMini-1 locally with altered ARP/SEQ screens, preview-only knob values and builder/harmony placeholders. Host panel and compiled-audio tests pass. Browser interaction verification is pending due to the browser tool's approval-review usage limit.
+- [x] **Desktop preview:** run FMini-1 locally with altered ARP/SEQ screens and builder/harmony placeholders. Originally UI-only; extended by the chord playback milestone below. Browser verification completed on 27 November.
+- [x] **Desktop chord playback (27 November):** PLAY/STOP, per-step degree/beats, 1–16 steps, 3–6-note diatonic voicings, major/minor key selection, tempo, REST/TIE and loop-boundary length updates. Dedicated poly part preserves live-key ownership. Timeline, panel, WASM audio and browser transport checks passed. Harp, manual builder, persistence, external sync and hardware verification remain pending.
 
 - [ ] **1. Baseline:** pin/build upstream; record actual commands, controls, storage and resource measurements.
 - [ ] **2. Two sounds:** prove six-note chord synth plus mono harp with independent patches. Verify CPU/RAM and voice ownership.

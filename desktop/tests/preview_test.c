@@ -63,6 +63,18 @@ int main(int argc, char **argv)
     fpress(B_SEQ);
     assert(!fa_sq && !fa_sc && !song.playing && !transport_req);
     fpress(B_PLAY);
+    events_block(32); /* PLAY now schedules a poly chord, not only a screen. */
+    {
+        uint32_t gates = 0;
+        for (i = 0; i < NVOICE; i++) gates += trk[1].v[i].gate != 0;
+        assert(gates == 3);
+    }
+    fpress(B_PLAY);
+    events_block(32);
+    fpress(B_PLAY); events_block(32);
+    assert(os_running);
+    panic_req |= 1u; events_block(32);
+    assert(!os_running && !os_note_count);
     fpress(B_REC);
     assert(!fa_sq_rec && !song.playing && !transport_req);
 #ifdef OMNI_PREVIEW_H

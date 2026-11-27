@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "omni_sequence.h"
+static int gates[128], ons, offs;
+static void emit(uint8_t on, uint8_t note) { gates[note] += on ? 1 : -1; assert(gates[note] >= 0); if (on) ons++; else offs++; }
+static void advance(uint32_t samples) { while (samples) { uint32_t n = samples < 32 ? samples : 32; os_tick(n,44100,emit); samples -= n; } }
+int main(void)
+{
+    uint8_t notes[6];
+    const uint8_t major[6] = {48,52,55,59,62,65};
+    const uint8_t minor[3] = {50,53,56};
+    os_step_t chord = {0,1,6,OS_PLAY};
+    assert(os_resolve(&chord,notes) == 6 && !memcmp(notes,major,6));
+    os_minor=1; chord.degree=1; chord.notes=3;
+    assert(os_resolve(&chord,notes)==3 && !memcmp(notes,minor,3));
+    os_minor=0; os_init();
+    for (int i=0;i<16;i++) os_steps[i].beats=1;
+    os_request=1; advance(32); assert(os_running && os_playhead==0 && ons==3);
+    advance(22016); assert(os_playhead==0);
+    advance(32); assert(os_playhead==0); /* next block starts at 22080, within 32 samples */
+    advance(32); assert(os_playhead==1 && ons==6 && offs==3);
+    os_length_requested=1; assert(os_length==8);
+    advance(44100*4); assert(os_length==1 && os_playhead==0);
+    os_request=2; advance(32); assert(!os_running && ons==offs);
+    for (int i=0;i<128;i++) assert(!gates[i]);
+    os_length_requested=3;
+    os_steps[0]=(os_step_t){0,1,6,OS_PLAY};
+    os_steps[1]=(os_step_t){3,1,3,OS_TIE};
+    os_steps[2]=(os_step_t){4,1,3,OS_REST};
+    os_request=1; advance(32); int before=ons; assert(os_note_count==6);
+    advance(22080); assert(os_playhead==1 && ons==before && os_note_count==6);
+    advance(22080); assert(os_playhead==2 && os_note_count==0);
+    os_request=2; advance(32); assert(ons==offs);
+    os_steps[0].mode=OS_TIE; os_request=1; advance(32); assert(os_note_count==0);
+    os_request=2; advance(32);
+    /* A prime BPM and irregular block size must keep long-run beat phase. */
+    os_bpm=137; os_length_requested=16;
+    for(int i=0;i<16;i++) os_steps[i]=(os_step_t){0,1,3,OS_PLAY};
+    os_request=1; advance(44100*60); os_tick(0,44100,emit);
+    assert(os_playhead==137%16 && os_phase==0);
+    os_request=2; advance(32); assert(ons==offs);
+    puts("sequence tests: chords, six-note cap, timing, length, rest/tie and cleanup OK");
+}

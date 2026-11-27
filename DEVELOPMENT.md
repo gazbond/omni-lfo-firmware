@@ -2,7 +2,7 @@
 
 Installed and verified on Apple Silicon macOS, 26 November 2026.
 
-The altered ARP/SEQ desktop preview is now available: run `zsh tools/run-desktop.sh` from this workspace and open http://127.0.0.1:8790/ . See [desktop/README.md](desktop/README.md) for controls, tests and explicit unimplemented behavior. Its staging copy is `.tools/desktop-source/`; output is `build/desktop/`. The original upstream source remains unchanged.
+The desktop chord sequencer is available: run `zsh tools/run-desktop.sh` from this workspace and open http://127.0.0.1:8790/ . SEQ → PLAY starts polyphonic chord playback; the harp and manual builder are still previews. See [desktop/README.md](desktop/README.md) for controls, tests and remaining work. Its staging copy is `.tools/desktop-source/`; output is `build/desktop/`. The original upstream source remains unchanged.
 
 ## Locations
 
@@ -65,6 +65,6 @@ Emscripten, Rust and a native fm1-emu app were not installed: they are not requi
 - Browser WASM build passed with WASI SDK 25.
 - Built WASM instantiated in Node, booted, accepted note-on/off and rendered 100 audio blocks at 44.1 kHz successfully.
 - Existing `tests/fmini_app_test.c` compiled and passed: `fmini_app_test: ok`.
-- Full regression suite and hardware verification were not run for the initial tooling setup. The later desktop milestone adds UI previews only; chord/harp musical algorithms and the second sound part remain unimplemented.
+- Full regression suite and hardware verification were not run for the initial tooling setup. The later desktop milestone implements chord playback; harp algorithms, manual chord editing and external sync remain pending. See desktop/README.md for current focused tests and browser verification.
 
 Sources: https://github.com/ruppert/fmini-1/blob/main/BUILDING.md and https://github.com/ruppert/fmini-1/blob/main/DEVELOPING.md .

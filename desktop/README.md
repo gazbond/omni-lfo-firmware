@@ -1,6 +1,6 @@
-# FMini-1 desktop UI preview
+# FMini-1 desktop chord sequencer
 
-Runs the actual FMini-1 synthesizer as a local WebAssembly instrument, with replacement ARP/SEQ screens drawn by its C UI. This milestone implements navigation and editable preview values only. It does not implement the new musical algorithms or a second sound part.
+Runs the actual FMini-1 synthesizer as a local WebAssembly instrument, with a working polyphonic chord sequencer. The harp and keyboard chord builder remain UI previews.
 
 From the workspace root:
 
@@ -10,37 +10,45 @@ zsh tools/run-desktop.sh
 
 Then open http://127.0.0.1:8790/ and click **Switch on** to enable audio. Use the displayed piano keys or the computer keyboard. HOME returns to the normal FMini-1 sound pages, where patch selection and synth controls work normally.
 
-| Control | Desktop preview behavior |
+| Control | Desktop behavior |
 |---|---|
 | ARP | Open/close Harp; K1 offset, K2 depth, K3 rate, K4 shape |
 | SEQ | Open/close Chord Sequencer; K1 selected step, K2 degree, K3 beats, K4 sequence length |
 | REC | Open the chord-builder preview; no recording, note capture or store action |
-| SELECT + ALGORITHM | Select/edit preview fields or navigate to Harmony/Builder/Back |
-| PLAY | Show the sequencer if closed; no playback starts |
+| SELECT + ALGORITHM | Select/edit fields or navigate to Harmony/Builder/Back; extra SEQ fields are VOICING, STEP MODE and TEMPO |
+| PLAY | Start the chord pattern from step 1, or stop and release its notes |
 | HOME / sound-page buttons | Leave the preview and return to normal synthesis controls |
 
-Every replacement screen says **UI PREVIEW — PLAYBACK NOT WIRED**. Example chords, the builder voicing and the sweep diagram are static illustrations. Knob values are session-only and have no musical effect. Existing sequencer/ARP activation is intercepted so these pages cannot start the legacy algorithms. The poly-six plus mono architecture remains future work.
+SEQ starts with C–Am–F–G repeated across eight active steps, four beats each at 120 BPM. K1 selects a step independently of the playhead; K2 edits its diatonic degree, K3 its beats, and K4 the pattern length (1–16). A cream border marks the edit selection; orange fill marks the playing step. SELECT reaches extra fields and ALGORITHM edits them: VOICING (triad/7th/9th/11th = 3–6 notes), STEP MODE (PLAY/REST/TIE), and TEMPO (30–300 BPM). Harmony's key, major/natural-minor scale and transpose affect generated chords. Chromatic entry remains unavailable.
+
+Each step's chord and duration are captured when it begins. Live length changes apply at the old loop boundary, preserving hidden steps. A leading TIE is silent; other ties sustain the previous chord. REST releases it. Chord/tempo edits take effect on the next step entry. Settings remain session-only.
+
+On PLAY the current FMini-1 sound is copied to a reserved internal poly part (track 2), with level reduced for chord headroom. The live keyboard stays on track 1; stopping a chord cannot cut a same-pitch live note. Sound changes on the live part do not alter the copied chord sound until the next PLAY. A panic/preset-change request stops the chord sequence. The future separate mono harp is not implemented.
+
+Harp and builder screens still say **UI PREVIEW — PLAYBACK NOT WIRED**. Their example voicing/sweep and controls have no musical effect. Existing legacy sequencer/ARP activation is intercepted. No root latch, keyboard add/remove editing, performance persistence, or MIDI clock synchronization has been implemented.
 
 ## Build and tests
 
 ```sh
 source tools/dev-env.sh
-python desktop/build.py                # host panel tests, WASM build, audio smoke tests
-python desktop/build.py --test-only    # panel tests only
+python desktop/build.py                # timeline/panel tests, WASM build, audio tests
+python desktop/build.py --test-only    # timeline and panel tests only
 node desktop/tests/smoke.mjs           # test an already-built WASM
 ```
 
-Prerequisites are the project-local setup in `../DEVELOPMENT.md`, including the baseline generated headers. The build checks the pinned upstream revision, copies source into `.tools/desktop-source/`, and applies small integration hooks there. It never edits `upstream/fmini-1/`. Tracked `omni_preview.h` owns the new pages; `build.py` owns the integration hooks. Output is ignored under `build/desktop/`.
+Prerequisites are the project-local setup in `../DEVELOPMENT.md`, including the baseline generated headers. The build checks the pinned upstream revision, copies source into `.tools/desktop-source/`, and applies small integration hooks there. It never edits `upstream/fmini-1/`. `omni_preview.h` owns the pages, `omni_sequence.h` owns the chord/timing state machine, `omni_audio.h` routes its events into the reserved FMini-1 part, and `build.py` owns integration. Output is ignored under `build/desktop/`.
 
 The browser preview uses a separate local-storage key from the standard FMini-1 simulator. This is a local development build, not a hardware firmware package. FMini-1 v2.6.7 remains identified and credited by its existing UI and browser footer.
 
 ## Verification and limits
 
-- Host panel tests exercise actual button edges, page switching, bounded knob values, inactive transport, patch isolation and hold/release behavior.
-- WASM tests boot the instrument and verify note-on/off produces finite audio. Audio samples match the normal synth while either replacement page is open.
+- Timeline tests cover major/minor chords, six-note voicings, boundaries, pending length changes, REST/TIE, long-run phase accuracy and balanced note releases. Playback uses the audio sample clock; boundaries quantize to 32-sample blocks (about 0.73 ms at 44.1 kHz), retaining fractional phase to avoid tempo drift.
+- Host panel tests exercise actual button edges, page switching, bounded values, generated chord gates, patch isolation and hold/release behavior.
+- WASM tests verify live audio parity while stopped, actual PLAY audio without keyboard input, six-note simultaneous voicing, step advance, STOP gate cleanup and decay to silence. Same-pitch live-note ownership is checked separately.
 - C-rendered screen captures are generated by the host tests for visual inspection.
 - The original FMini-1 app test also passes with preview hooks disabled; an inverted ARP-toggle mutation is caught by the new panel test.
-- Automated browser inspection was blocked by the browser tool's approval-review usage limit; real browser audio/input interaction still needs a manual check.
+- A strict-versus-inclusive timing-boundary mutation is caught by the sequence tests.
+- On 27 November browser verification confirmed that PLAY lights the transport and the chord playhead advances; STOP halts it. No browser console errors/warnings were observed. Automated tests measure synthesized audio; speaker listening is a separate manual check.
 - No device was flashed and no hardware timing claims are made.
 
 License: GPL-3.0-only. Derived UI primitives and synth source: Guilherme Ruppert's [FMini-1](https://github.com/ruppert/fmini-1), based on Leo Kuroshita / Hügelton Instruments' Felucca. Upstream license and attribution files remain in the checkout and staging source.

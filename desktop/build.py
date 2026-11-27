@@ -28,7 +28,16 @@ def main():
         shutil.rmtree(STAGE)
     shutil.copytree(UPSTREAM, STAGE, ignore=shutil.ignore_patterns(".git", "build", "docs", "__pycache__"))
     shutil.copytree(UPSTREAM / "build/gen", STAGE / "build/gen")
-    shutil.copyfile(ROOT / "desktop/omni_preview.h", STAGE / "firmware/src/omni_preview.h")
+    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h"):
+        shutil.copyfile(ROOT / "desktop" / header, STAGE / "firmware/src" / header)
+    seq = STAGE / "firmware/src/seq.c"
+    sequence = seq.read_text()
+    sequence = sequence.replace("static void events_block(uint32_t n)", '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_audio.h"\n#endif\nstatic void events_block(uint32_t n)', 1)
+    sequence = sequence.replace("    if (song.playing)\n        song.tick++;", "    if (song.playing)\n        song.tick++;\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_audio_block(n, pr);\n#endif", 1)
+    seq.write_text(sequence)
+    web = STAGE / "web/emu/felucca_web.c"
+    browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
+    web.write_text(browser)
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
     edits = {
@@ -37,6 +46,8 @@ def main():
         "    fa_buttons(pressed);": "#ifdef OMNI_DESKTOP_PREVIEW\n    if (omni_preview_input(pressed)) return;\n#endif\n    fa_buttons(pressed);",
         "    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_ARP], omni_page == OMNI_HARP);\n    led_put(nl, panel.btn[B_SEQ], omni_page == OMNI_SEQ || omni_page == OMNI_BUILD);\n#else\n    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);",
         "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);": "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);\n#endif",
+        "    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_PLAY], os_running);\n#else\n    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);\n#endif",
+        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n#endif",
     }
     for before, after in edits.items():
         if text.count(before) != 1:
@@ -45,6 +56,8 @@ def main():
     app.write_text(text)
     tests = ROOT / ".tools/preview-tests"
     tests.mkdir(exist_ok=True)
+    run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "desktop/tests/sequence_test.c", "-o", str(tests/"sequence"), cwd=ROOT)
+    run(str(tests/"sequence"))
     run("cc", "-O1", "-w", "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"),
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"),
         str(ROOT/"desktop/tests/preview_test.c"), "-lm", "-o", str(tests/"panel"))
@@ -56,7 +69,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 desktop UI preview.</strong> Play the synth normally. ARP opens Harp; SEQ opens Chord Steps; REC opens the builder. These new screens edit preview values only: chord playback, harp generation and the second synth are not implemented.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord sequencer.</strong> SEQ opens chord steps; PLAY starts/stops the progression. K1 step, K2 degree, K3 beats, K4 length. SELECT + ALGORITHM reach voicing, REST/TIE, tempo and Harmony. HOME returns to the live synth. The selected sound is copied to the chord part on PLAY. ARP and manual chord building remain previews; settings are session-only.</p>')
     page.write_text(html)
     run("node", str(ROOT / "desktop/tests/smoke.mjs"))
     print("Desktop preview ready:", OUT)
