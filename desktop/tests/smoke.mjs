@@ -42,8 +42,8 @@ function press(button) { e.web_buttons(1<<button); e.web_render(1024); e.web_but
 function turn(role,n) { e.web_enc(role,n); e.web_render(1024); }
 press(9); // SEQ
 turn(0,-2); // SELECT first chord slot
-turn(0,20); turn(1,3); // VOICING option: six-note chord
-turn(0,-20); // first slot / primary knob bank
+turn(0,12); turn(1,3); // VOICING option: six-note chord
+turn(0,-12); // first slot / primary knob bank
 turn(5,-3); // first step = one beat
 turn(6,-6); // two-step loop
 press(10); // PLAY without any keyboard note

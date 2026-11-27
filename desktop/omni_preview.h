@@ -190,9 +190,14 @@ static int omni_preview_input(uint32_t pressed)
         return 0;
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
-        uint32_t n = omni_page == OMNI_SEQ ? 27u : omni_page==OMNI_HARP ? 13u : omni_page==OMNI_BUILD ? 6u : 5u;
-        int32_t cursor = ((int32_t)omni_cursor + s % (int32_t)n + (int32_t)n) % (int32_t)n;
-        omni_cursor = (uint8_t)cursor;
+        uint32_t length=(uint32_t)omni_seq[3];
+        uint32_t n = omni_page == OMNI_SEQ ? length+11u : omni_page==OMNI_HARP ? 13u : omni_page==OMNI_BUILD ? 6u : 5u;
+        int32_t position=omni_cursor;
+        if(omni_page==OMNI_SEQ)
+            position=omni_cursor>=16 ? (int32_t)length+omni_cursor-16 :
+                (int32_t)(omni_cursor<length ? omni_cursor : length-1);
+        int32_t cursor = (position + s % (int32_t)n + (int32_t)n) % (int32_t)n;
+        omni_cursor = (uint8_t)(omni_page==OMNI_SEQ && cursor>=(int32_t)length ? cursor-length+16 : cursor);
         if(omni_page==OMNI_SEQ && omni_cursor<16) {
             omni_seq[0]=omni_cursor+1; omni_sync_step();
         }

@@ -62,7 +62,7 @@ The browser preview uses a separate local-storage key from the standard FMini-1 
 
 License: GPL-3.0-only. Derived UI primitives and synth source: Guilherme Ruppert's [FMini-1](https://github.com/ruppert/fmini-1), based on Leo Kuroshita / Hügelton Instruments' Felucca. Upstream license and attribution files remain in the checkout and staging source.
 
-SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT moves through all 16 slots, then LEVEL, DEGREE, BEATS, LENGTH, VOICING, HARP ALGO, TEMPO, STEP MODE, HARMONY, BUILDER and INVERSION. ALGORITHM edits the selected slot’s degree or option. Builder K3 also selects a slot. Inactive slots can be edited but play only when included by length.
+SEQ chord level mutes only the chord part at zero; the timeline and chord-following harp continue. SELECT moves through active slots only, then LEVEL, DEGREE, BEATS, LENGTH, VOICING, HARP ALGO, TEMPO, STEP MODE, HARMONY, BUILDER and INVERSION. ALGORITHM edits the selected slot’s degree or option. Builder K3 also selects a slot. SELECT skips inactive slots in both directions; increasing length makes those preserved slots selectable again.
 
 SEQ knob banks follow focus: slots and basic options use K1 level / K2 degree / K3 beats / K4 length. VOICING, HARP ALGO and TEMPO use K1 level / K2 voicing / K3 harp mode / K4 tempo. Knobs preserve SELECT focus. ALGORITHM opens selected Harmony/Builder entries.
 
