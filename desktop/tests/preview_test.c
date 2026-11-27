@@ -56,6 +56,35 @@ int main(int argc, char **argv)
     panel_init();
     fb_names_init();
     fa_init();
+    {
+        char name[32]; os_init();
+        os_steps[0].degree=6; os_steps[0].notes=4;
+        omni_chord_name(0,name); assert(!strcmp(name,"Bm7b5"));
+        os_steps[0].degree=0; os_steps[0].notes=3;
+        omni_open(OMNI_BUILD);
+        omni_turn(0,1); omni_turn(1,1);
+        omni_chord_name(2,name); assert(!strcmp(name,"G7"));
+        omni_open(OMNI_HARMONY); omni_turn(0,2);
+        omni_chord_name(2,name); assert(!strcmp(name,"A7"));
+        omni_turn(1,1); omni_chord_name(2,name); assert(!strcmp(name,"Am7"));
+        omni_turn(2,2); omni_chord_name(2,name); assert(!strcmp(name,"Bm7"));
+        for(int key=0;key<12;key++) for(int minor=0;minor<2;minor++)
+            for(int degree=0;degree<7;degree++) for(int size=3;size<=6;size++) {
+                os_key=(uint8_t)key; os_minor=(uint8_t)minor; os_transpose=0;
+                os_steps[0].degree=(uint8_t)degree; os_steps[0].notes=(uint8_t)size;
+                omni_chord_name(0,name);
+                char top[32],bottom[32],combined[64];
+                omni_slot_wrap(name,top,bottom);
+                assert(text_w(&AF_X,top)<=43 && text_w(&AF_X,bottom)<=43);
+                strcpy(combined,top); strcat(combined,bottom);
+                assert(!strcmp(name,combined)); /* No part of a long symbol is lost. */
+            }
+        os_key=os_minor=0; os_transpose=0;
+        omni_harmony[0]=omni_harmony[1]=omni_harmony[2]=0;
+        os_steps[0]=(os_step_t){0,4,3,OS_PLAY};
+        os_steps[2]=(os_step_t){3,4,3,OS_PLAY};
+        omni_open(OMNI_OFF);
+    }
     TSEL->p[P_AMODE] = 0;
     fpress(B_ARP);
     /* The new ARP destination must never enable the old arpeggiator. */
@@ -68,12 +97,27 @@ int main(int argc, char **argv)
         uint32_t gates = 0;
         for (i = 0; i < NVOICE; i++) gates += trk[1].v[i].gate != 0;
         assert(gates == 3);
+        assert(trk[2].v[0].gate); /* Mono harp starts automatically with PLAY. */
+        assert(!memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE));
     }
     fpress(B_PLAY);
     events_block(32);
     fpress(B_PLAY); events_block(32);
     assert(os_running);
-    panic_req |= 1u; events_block(32);
+    {
+        uint8_t patch[FG_SIZE]; memcpy(patch,fmini_patch[0],FG_SIZE);
+        fmini_set_patch(0,FMINI_FACTORY[1]);
+        TSEL->p[P_E0]=57; TSEL->p[P_ATK]=9;
+        panic_req |= 1u; events_block(32);
+        assert(os_running);
+        for(int part=1;part<=2;part++) {
+            assert(!memcmp(fmini_patch[part],fmini_patch[0],FG_SIZE));
+            assert(trk[part].p[P_E0]==57 && trk[part].p[P_ATK]==9);
+        }
+        assert(trk[1].p[P_VOICE]==V_POLY && trk[2].p[P_VOICE]==V_MONO);
+        fmini_set_patch(0,patch);
+    }
+    panic_req |= 2u; events_block(32);
     assert(!os_running && !os_note_count);
     fpress(B_REC);
     assert(!fa_sq_rec && !song.playing && !transport_req);

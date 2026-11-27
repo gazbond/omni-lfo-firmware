@@ -5,8 +5,8 @@ Proposed design · 26 November 2026 · based on FMini-1.
 ## Instrument
 
 - **A: chord synth** — FMini-1 poly sound, up to six simultaneous notes.
-- **B: harp synth** — separate mono sound following the current chord.
-- Independent patches and levels; start with shared effects. Measure whether one or two oscillators per voice fits the hardware.
+- **B: harp synth** — mono voice following the current chord and main instrument sound.
+- Both parts follow the main patch and sound controls, with separate voice ownership and headroom levels. Measure whether one or two oscillators per voice fits the hardware.
 
 ## Pages and knobs
 
@@ -65,7 +65,7 @@ Keep its algorithms in this plan rather than a separate project:
 4. Advance LFO and schedule crossings or clocked plucks on B using the new chord.
 5. Place note events at their intended sample positions and render audio.
 
-Use fixed-size note/event storage. Handle multiple crossed boundaries, bound event density, and avoid allocation or flash writes in audio processing. Keep A/B note ownership separate. Stop, panic and clock loss release generated notes and clear queued events. Save both patches, key/scale, pattern length, chord edits and harp settings in a versioned performance.
+Use fixed-size note/event storage. Handle multiple crossed boundaries, bound event density, and avoid allocation or flash writes in audio processing. Keep A/B note ownership separate. Stop, panic and clock loss release generated notes and clear queued events. Save the shared patch, key/scale, pattern length, chord edits and harp settings in a versioned performance.
 
 ## Build order
 
@@ -83,4 +83,4 @@ Six chord notes plus mono harp play reliably; notes match the edited harmony; ti
 Source: https://github.com/ruppert/fmini-1
 UI reference: https://ruppert.github.io/fmini-1/manual/fm1/
 
-Pinned FMini-1 source and baseline builds are available locally; see ../DEVELOPMENT.md. As of 27 November, the desktop chord sequencer plays per-step 3–6-note diatonic chords on a reserved poly part with independent live-key ownership. PLAY/STOP, timing, REST/TIE, key/scale, tempo and loop-boundary length edits are implemented and tested; see ../desktop/README.md. Internal-clock events quantize to 32-sample blocks while retaining fractional beat phase. The harp and manual chord builder remain previews; persistence, MIDI sync, the mono harp part and hardware capacity are still pending. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
+Pinned FMini-1 source and baseline builds are available locally; see ../DEVELOPMENT.md. As of 27 November, the desktop chord sequencer plays per-step 3–6-note diatonic chords on a reserved poly part with independent live-key ownership. PLAY/STOP, timing, REST/TIE, key/scale, tempo and loop-boundary length edits are implemented and tested; see ../desktop/README.md. Internal-clock events quantize to 32-sample blocks while retaining fractional beat phase. The desktop mono harp now runs automatically with PLAY; both generated parts follow the main instrument during playback. Chord slots display resolved names without numbers, and builder degree/size edits are wired. Manual keyboard editing, persistence, MIDI sync, clocked harp repetition and hardware capacity remain pending. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.

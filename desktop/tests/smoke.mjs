@@ -49,6 +49,8 @@ press(10); // PLAY without any keyboard note
 assert.equal(e.web_playing(),1);
 assert.equal(e.web_chord_step(),0);
 assert.equal(e.web_chord_voices(),6,'six chord notes must sound together');
+assert.equal(e.web_harp_voices(),1,'mono harp must run automatically with PLAY');
+assert.equal(e.web_sound_matches_main(),3,'SEQ and ARP must use the main sound');
 let peak=0;
 for(let i=0;i<24;i++) {
   e.web_render(1024);
@@ -59,11 +61,16 @@ for(let i=0;i<24;i++) {
 assert(peak>0.001,'PLAY must make sound without keyboard input');
 assert.equal(e.web_chord_step(),1,'audio clock must advance the step');
 assert.equal(e.web_chord_voices(),3,'second step uses its own triad');
+assert(e.web_harp_plucks()>2,'LFO must keep plucking while the chord sequence advances');
+press(6); turn(2,1); // HOME, then select another main-instrument preset
+assert.equal(e.web_playing(),1,'main preset changes must preserve the sequence clock');
+assert.equal(e.web_sound_matches_main(),3,'both parts must follow the new main preset');
 // Live-key ownership is independent from sequence stop (same pitch C4 in Am).
 e.web_midi(0x90,60,100); e.web_render(1024);
 press(10);
 assert.equal(e.web_playing(),0);
 assert.equal(e.web_chord_voices(),0,'STOP must release all chord gates');
+assert.equal(e.web_harp_voices(),0,'STOP must release the automatic harp');
 assert.equal(e.web_live_voices(),1,'STOP must not cut the same-pitch live key');
 e.web_midi(0x80,60,0); e.web_render(1024);
 assert.equal(e.web_live_voices(),0);

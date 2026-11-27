@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Desktop chord-sequence UI; harp and manual chord builder remain previews.
+ * Desktop chord-sequence and automatic harp UI; manual note editing is pending.
  * Included inside FMini-1's app to reuse its actual fonts and drawing primitives. */
 #ifndef OMNI_PREVIEW_H
 #define OMNI_PREVIEW_H
@@ -7,7 +7,7 @@
 enum { OMNI_OFF, OMNI_SEQ, OMNI_HARP, OMNI_BUILD, OMNI_HARMONY };
 static uint8_t omni_page, omni_return = OMNI_SEQ, omni_cursor;
 static int16_t omni_seq[4] = {3, 3, 4, 8};
-static int16_t omni_harp[4] = {50, 100, 3, 0};
+#define omni_harp oh_controls
 static int16_t omni_builder[4] = {0, 2, 67, 0};
 static int16_t omni_harmony[4] = {0, 0, 0, 0};
 static const char *const OMNI_DEG[] = {"I", "ii", "iii", "IV", "V", "vi", "vii"};
@@ -22,6 +22,8 @@ static void omni_sync_step(void)
     os_init();
     omni_seq[1] = os_steps[omni_seq[0]-1].degree;
     omni_seq[2] = os_steps[omni_seq[0]-1].beats;
+    omni_builder[0]=omni_seq[1];
+    omni_builder[1]=os_steps[omni_seq[0]-1].notes-3;
 }
 static void omni_chord_name(uint32_t index, char *b)
 {
@@ -30,10 +32,33 @@ static void omni_chord_name(uint32_t index, char *b)
     if (s->mode != OS_PLAY) { str_cpy(b, OMNI_MODE[s->mode], 16); return; }
     if (!os_resolve(s, notes)) { str_cpy(b,"-",2); return; }
     str_cpy(b, OMNI_KEY[notes[0]%12],16);
-    if (notes[2]-notes[0]==6) str_cpy(b+str_len(b),"dim",4);
-    else if (notes[1]-notes[0]==3) str_cpy(b+str_len(b),"m",2);
-    else if (s->notes>3 && notes[3]-notes[0]==11) str_cpy(b+str_len(b),"maj",4);
-    if (s->notes>3) str_cpy(b+str_len(b), s->notes==4 ? "7" : s->notes==5 ? "9" : "11",4);
+    if(s->notes==3) {
+        if(notes[2]-notes[0]==6) str_cpy(b+str_len(b),"dim",4);
+        else if(notes[1]-notes[0]==3) str_cpy(b+str_len(b),"m",2);
+        return;
+    }
+    if(notes[1]-notes[0]==3) str_cpy(b+str_len(b),"m",2);
+    if(notes[3]-notes[0]==11) str_cpy(b+str_len(b),"maj",4);
+    {
+        uint32_t extension=7;
+        if(s->notes>=5 && notes[4]-notes[0]==14) extension=9;
+        if(s->notes==6 && notes[5]-notes[0]==17) extension=11;
+        fmt_int(b+str_len(b),(int32_t)extension);
+    }
+    if(notes[2]-notes[0]==6) str_cpy(b+str_len(b),"b5",3);
+    if(s->notes>=5 && notes[4]-notes[0]==13) str_cpy(b+str_len(b),"b9",3);
+    if(s->notes>=5 && notes[4]-notes[0]==15) str_cpy(b+str_len(b),"#9",3);
+    if(s->notes==6 && notes[5]-notes[0]==18) str_cpy(b+str_len(b),"#11",4);
+}
+/* Keep complete altered chord symbols visible within a 47-pixel slot. */
+static void omni_slot_wrap(const char *name, char *top, char *bottom)
+{
+    uint32_t split=0, i;
+    str_cpy(top,name,32); bottom[0]=0;
+    if(text_w(&AF_X,name)<=43) return;
+    for(i=2;name[i];i++) if(name[i]=='b' || name[i]=='#') { split=i; break; }
+    if(!split) split=name[1]=='b' || name[1]=='#' ? 2 : 1;
+    str_cpy(top,name,split+1); str_cpy(bottom,name+split,32);
 }
 
 static void omni_open(uint8_t page)
@@ -51,10 +76,17 @@ static void omni_open(uint8_t page)
 
 static void omni_turn(uint32_t row, int32_t s)
 {
+    s=clamp(s,-128,128);
     int16_t *v = omni_page == OMNI_SEQ ? omni_seq : omni_page == OMNI_HARP ? omni_harp :
                  omni_page == OMNI_BUILD ? omni_builder : omni_harmony;
     static const int16_t lo[4][4] = {{1,0,1,1}, {0,0,0,0}, {0,0,0,0}, {0,0,-12,0}};
     static const int16_t hi[4][4] = {{16,6,16,16}, {100,100,5,3}, {6,3,127,4}, {11,1,12,1}};
+    if(omni_page==OMNI_HARP && row>=5) {
+        if(row==5) oh_low=(uint8_t)clamp(oh_low+s,0,oh_high);
+        if(row==6) oh_high=(uint8_t)clamp(oh_high+s,oh_low,127);
+        if(row==7) oh_gate_ms=(uint16_t)clamp(oh_gate_ms+s*10,20,500);
+        ui.force=1; return;
+    }
     if (omni_page == OMNI_SEQ && row >= 6) {
         os_step_t *step = &os_steps[omni_seq[0]-1];
         if (row == 6) step->notes = (uint8_t)clamp(step->notes+s,3,6);
@@ -77,6 +109,10 @@ static void omni_turn(uint32_t row, int32_t s)
     } else if (omni_page == OMNI_HARMONY) {
         os_key=(uint8_t)omni_harmony[0]; os_minor=(uint8_t)omni_harmony[1]; os_transpose=(int8_t)omni_harmony[2];
         omni_harmony[3]=0; /* Chromatic chord entry is a later milestone. */
+    } else if(omni_page==OMNI_BUILD && row<2) {
+        os_steps[omni_seq[0]-1].degree=(uint8_t)omni_builder[0];
+        os_steps[omni_seq[0]-1].notes=(uint8_t)(omni_builder[1]+3);
+        omni_sync_step();
     }
     omni_cursor = (uint8_t)row;
     ui.force = 1;
@@ -116,7 +152,7 @@ static int omni_preview_input(uint32_t pressed)
         return 0;
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
-        uint32_t n = omni_page == OMNI_SEQ ? 9u : 5u;
+        uint32_t n = omni_page == OMNI_SEQ ? 9u : omni_page==OMNI_HARP ? 8u : 5u;
         int32_t cursor = ((int32_t)omni_cursor + s % (int32_t)n + (int32_t)n) % (int32_t)n;
         omni_cursor = (uint8_t)cursor; ui.force = 1;
     }
@@ -170,39 +206,50 @@ static void omni_preview_draw(void)
         str_cpy(b+str_len(b),"/",2); fmt_int(b+str_len(b),os_length);
         str_cpy(b+str_len(b),"   BPM ",8); fmt_int(b+str_len(b),os_bpm);
         fa_ctext(120,53,&AF_X,b,FA_OR);
-    } else fa_ctext(120, 53, &AF_X, "UI PREVIEW - PLAYBACK NOT WIRED", FA_OR);
+    } else fa_ctext(120, 53, &AF_X, omni_page==OMNI_HARP ? (os_running ? "AUTO RUN / CHORD SYNC" : "AUTO WITH PLAY / STOPPED") : "DIATONIC CHORD SETTINGS", FA_OR);
     if (omni_page == OMNI_SEQ) {
         str_cpy(b,OMNI_KEY[os_key],16); str_cpy(b+str_len(b),os_minor ? " MINOR" : " MAJOR",8);
         str_cpy(b+str_len(b),os_length_requested != os_length ? " / LENGTH PENDING" : " / POLY CHORDS",24);
         fa_ctext(120, 67, &AF_X, b, FA_MU);
         for (i = 0; i < 16; i++) {
-            int32_t x = 21 + (int32_t)(i % 4) * 50, y = 80 + (int32_t)(i / 4) * 16;
+            int32_t x = 21 + (int32_t)(i % 4) * 50, y = 76 + (int32_t)(i / 4) * 18;
             uint16_t c = os_running && i==os_playhead ? FA_OR : i < os_length ? FA_RED : FA_LINE;
-            if (i+1 == (uint32_t)omni_seq[0]) cv_rect(x-1,y-1,49,16,FA_CR);
-            cv_rrect(x, y, 47, 14, 3, c, bg);
-            char cell[16];
-            fmt_int(cell, (int32_t)i+1);
-            str_cpy(cell + str_len(cell), " ", 2);
+            if (i+1 == (uint32_t)omni_seq[0]) cv_rect(x-1,y-1,49,19,FA_CR);
+            cv_rrect(x, y, 47, 17, 3, c, bg);
+            char cell[32], bottom[32];
             omni_chord_name(i,b);
-            str_cpy(cell + str_len(cell), i < os_length ? b : "-", 10);
-            fa_ctext(x+23, y+2, &AF_X, cell, FA_CR);
+            omni_slot_wrap(i < os_length ? b : "-",cell,bottom);
+            fa_ctext(x+23, y+(bottom[0] ? 1 : 5), &AF_X, cell, FA_CR);
+            if(bottom[0]) fa_ctext(x+23,y+9,&AF_X,bottom,FA_CR);
         }
     } else if (omni_page == OMNI_HARP) {
-        fa_ctext(120, 68, &AF_X, "PLANNED PART B: MONO / CROSS", FA_MU);
+        omni_chord_name(os_running ? os_playhead : (uint32_t)omni_seq[0]-1,b);
+        fa_ctext(120, 68, &AF_S, b, FA_CR);
         for (i = 0; i < 192; i++) {
-            int32_t h = (int32_t)(i % 96u); h = h < 48 ? h : 96-h;
-            cv_pset(24+(int32_t)i, 124-h, FA_OR);
+            int32_t h=oh_lfo(i*65535/191);
+            h=(int32_t)oh_controls[0]+(int32_t)((int64_t)oh_controls[1]*h/(2*32768));
+            cv_pset(24+(int32_t)i, 128-clamp(h,0,100)*36/100, FA_OR);
         }
-        fa_ctext(120, 131, &AF_X, "EXAMPLE SWEEP - NO NOTES GENERATED", FA_MU);
+        str_cpy(b,"MONO / ",16);
+        if(oh_note<128) { str_cpy(b+str_len(b),OMNI_KEY[oh_note%12],4); fmt_int(b+str_len(b),oh_note/12-1); }
+        else str_cpy(b+str_len(b),"-",2);
+        fa_ctext(120, 131, &AF_X, b, FA_MU);
     } else if (omni_page == OMNI_BUILD) {
-        fa_ctext(120, 72, &AF_L, "Cmaj9", FA_CR);
-        fa_ctext(120, 94, &AF_S, "C3 E3 G3 B3 D4 G4", FA_OR);
-        fa_ctext(120, 116, &AF_X, "EXAMPLE: 6 NOTES / ROOT C3", FA_MU);
+        uint8_t notes[6], count=os_resolve(&os_steps[omni_seq[0]-1],notes);
+        omni_chord_name(omni_seq[0]-1,b);
+        fa_ctext(120, 72, &AF_L, b, FA_CR);
+        b[0]=0;
+        for(i=0;i<count;i++) {
+            str_cpy(b+str_len(b),OMNI_KEY[notes[i]%12],4); fmt_int(b+str_len(b),notes[i]/12-1);
+            if(i+1<count) str_cpy(b+str_len(b)," ",2);
+        }
+        fa_ctext(120, 103, &AF_X, b, FA_OR);
+        fa_ctext(120, 116, &AF_X, "DEGREE / SIZE EDIT SELECTED STEP", FA_MU);
         fa_ctext(120, 130, &AF_X, "LATCH / ADD / REMOVE NOT WIRED", FA_MU);
     } else {
         fa_ctext(120, 75, &AF_L, OMNI_KEY[omni_harmony[0]], FA_OR);
         fa_ctext(120, 103, &AF_M, omni_harmony[1] ? "NATURAL MINOR" : "MAJOR", FA_CR);
-        fa_ctext(120, 130, &AF_X, "PLANNED SHARED KEY FOR SEQ + ARP", FA_MU);
+        fa_ctext(120, 130, &AF_X, "SHARED KEY FOR SEQ + ARP", FA_MU);
     }
     for (i = 0; i < 4; i++) {
         int32_t x = 37+(int32_t)i*55;
@@ -210,7 +257,11 @@ static void omni_preview_draw(void)
         omni_value(i,b);
         fa_ctext(x, 168, &AF_S, b, FA_CR);
     }
-    if (omni_page == OMNI_SEQ && omni_cursor>=6) {
+    if(omni_page==OMNI_HARP && omni_cursor>=5) {
+        str_cpy(b,omni_cursor==5 ? "LOW NOTE: " : omni_cursor==6 ? "HIGH NOTE: " : "GATE MS: ",16);
+        fmt_int(b+str_len(b),omni_cursor==5 ? oh_low : omni_cursor==6 ? oh_high : oh_gate_ms);
+        fa_ctext(120,189,&AF_X,b,FA_OR);
+    } else if (omni_page == OMNI_SEQ && omni_cursor>=6) {
         if (omni_cursor==6) { str_cpy(b,"VOICING: ",16); str_cpy(b+str_len(b),OMNI_SIZE[os_steps[omni_seq[0]-1].notes-3],16); }
         else if (omni_cursor==7) { str_cpy(b,"STEP MODE: ",16); str_cpy(b+str_len(b),OMNI_MODE[os_steps[omni_seq[0]-1].mode],16); }
         else { str_cpy(b,"TEMPO: ",16); fmt_int(b+str_len(b),os_bpm); }
@@ -218,6 +269,6 @@ static void omni_preview_draw(void)
     } else fa_ctext(120, 189, &AF_X, omni_cursor < 4 ? "SELECT: MORE / ALGO: EDIT" :
         omni_page == OMNI_BUILD || omni_page == OMNI_HARMONY ? "ALGO: BACK" :
         omni_cursor == 4 ? "ALGO: OPEN HARMONY" : "ALGO: OPEN BUILDER", omni_cursor >= 4 ? FA_OR : FA_MU);
-    fa_ctext(120, 200, &AF_X, omni_page == OMNI_SEQ ? "PLAY: START/STOP / SELECT: MORE" : "HOME: SYNTH / PREVIEW VALUES ONLY", FA_MU);
+    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "MANUAL NOTE EDITS NOT WIRED" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
 }
 #endif
