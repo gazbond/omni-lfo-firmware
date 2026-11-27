@@ -71,3 +71,9 @@ When SELECT reaches options, SEQ shows all twelve options in a two-column menu w
 Each step stores inversion 0 (ROOT) through note-count minus one. SEQ → INVERT or builder SELECT → INVERSION, then ALGORITHM, changes it. Each inversion moves the lowest note above the highest by whole octaves; extended chords may require more than one octave. Builder note names reflect the result; chord symbols retain their harmonic root. Changes sound on the next step entry. Reducing chord size clamps inversion. The harp retains the same chord pitch classes across its own range.
 
 BORROW is stored per step (OFF by default). Select BORROW on SEQ or in the builder and edit with ALGORITHM. ON flips the third: major becomes minor, minor becomes major. Root, fifth and extensions stay unchanged; for example Cmaj7 becomes Cm(maj7). A diminished fifth is retained. Inversion is applied after borrowing. Chord symbols and builder pitches update immediately; sounding chord/harp harmony changes on the next step entry.
+
+### SEQ page cycle
+
+Press SEQ once for the grid, again for SLOT OPTIONS, again for GLOBAL OPTIONS, then again to return to the grid. SELECT stays within the current view; on the grid it only visits active slots. ALGORITHM edits the selected slot degree or highlighted option. REC continues to open the selected slot's chord builder.
+
+Slot options: degree, beats, voicing, PLAY/REST/TIE, inversion, borrow and builder. Global options: level, length, harp mode, tempo and harmony. The grid knobs remain level/degree/beats/length. Slot-options knobs are degree/voicing/inversion/borrow; global-options knobs are level/length/harp mode/tempo. This supersedes the earlier focus-dependent banks and combined options menu.

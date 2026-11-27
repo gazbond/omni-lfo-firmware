@@ -5,6 +5,9 @@
 #define OMNI_PREVIEW_H
 #include "omni_sequence.h"
 enum { OMNI_OFF, OMNI_SEQ, OMNI_HARP, OMNI_BUILD, OMNI_HARMONY };
+static uint8_t omni_seq_view; /* 0 grid, 1 slot options, 2 global options */
+static const uint8_t OMNI_SLOT_FOCUS[]={17,18,20,23,26,27,25};
+static const uint8_t OMNI_GLOBAL_FOCUS[]={16,19,21,22,24};
 static uint8_t omni_page, omni_return = OMNI_SEQ, omni_cursor;
 static int16_t omni_seq[4] = {3, 3, 4, 8};
 #define omni_harp oh_controls
@@ -74,7 +77,7 @@ static void omni_open(uint8_t page)
     fa_pp_until = fa_cpu_until = fa_msg_until = 0;
     fa_gl_close();
     omni_sync_step();
-    if(page==OMNI_SEQ) omni_cursor=(uint8_t)(omni_seq[0]-1);
+    if(page==OMNI_SEQ) { omni_seq_view=0; omni_cursor=(uint8_t)(omni_seq[0]-1); }
     ui.force = 1;
 }
 
@@ -151,7 +154,6 @@ static void omni_turn(uint32_t row, int32_t s)
 
 /* SEQ focus: 16 slots, then explicit editable options. Knobs never move focus. */
 static const uint8_t OMNI_SEQ_ROW[]={0,1,2,3,6,10,8,7,4,5,11,12};
-static uint8_t omni_seq_bank(void) { return omni_cursor>=20 && omni_cursor<=22; }
 static void omni_seq_edit(uint32_t row, int32_t s)
 {
     uint8_t focus=omni_cursor;
@@ -172,7 +174,12 @@ static int omni_preview_input(uint32_t pressed)
         return 1;
     }
     if ((pressed >> panel.btn[B_SEQ]) & 1u) {
-        omni_open(omni_page == OMNI_SEQ ? OMNI_OFF : OMNI_SEQ);
+        if(omni_page!=OMNI_SEQ) omni_open(OMNI_SEQ);
+        else {
+            omni_seq_view=(omni_seq_view+1)%3;
+            omni_cursor=omni_seq_view==1 ? OMNI_SLOT_FOCUS[0] : omni_seq_view==2 ? OMNI_GLOBAL_FOCUS[0] : omni_seq[0]-1;
+            ui.force=1;
+        }
         return 1;
     }
     if ((pressed >> panel.btn[B_REC]) & 1u) {
@@ -195,16 +202,18 @@ static int omni_preview_input(uint32_t pressed)
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
         uint32_t length=(uint32_t)omni_seq[3];
-        uint32_t n = omni_page == OMNI_SEQ ? length+12u : omni_page==OMNI_HARP ? 13u : omni_page==OMNI_BUILD ? 7u : 5u;
+        uint32_t n=omni_page==OMNI_HARP ? 13u : omni_page==OMNI_BUILD ? 7u : 5u;
         int32_t position=omni_cursor;
-        if(omni_page==OMNI_SEQ)
-            position=omni_cursor>=16 ? (int32_t)length+omni_cursor-16 :
-                (int32_t)(omni_cursor<length ? omni_cursor : length-1);
-        int32_t cursor = (position + s % (int32_t)n + (int32_t)n) % (int32_t)n;
-        omni_cursor = (uint8_t)(omni_page==OMNI_SEQ && cursor>=(int32_t)length ? cursor-length+16 : cursor);
-        if(omni_page==OMNI_SEQ && omni_cursor<16) {
-            omni_seq[0]=omni_cursor+1; omni_sync_step();
+        const uint8_t *items=0;
+        if(omni_page==OMNI_SEQ) {
+            items=omni_seq_view==1 ? OMNI_SLOT_FOCUS : omni_seq_view==2 ? OMNI_GLOBAL_FOCUS : 0;
+            n=omni_seq_view==1 ? 7u : omni_seq_view==2 ? 5u : length;
+            if(items) { for(position=0;position<(int32_t)n && items[position]!=omni_cursor;position++); if(position==(int32_t)n) position=0; }
+            else if(position>=(int32_t)length) position=length-1;
         }
+        int32_t cursor=(position+s%(int32_t)n+(int32_t)n)%(int32_t)n;
+        omni_cursor=items ? items[cursor] : (uint8_t)cursor;
+        if(omni_page==OMNI_SEQ && !omni_seq_view) { omni_seq[0]=omni_cursor+1; omni_sync_step(); }
         ui.force = 1;
     }
     if ((s = panel_enc(EN_ALGO)) != 0) {
@@ -216,8 +225,8 @@ static int omni_preview_input(uint32_t pressed)
     }
     for (k = 0; k < 4; k++)
         if ((s = panel_enc(EN_K1 + k)) != 0) {
-            static const uint8_t bank2[]={0,6,10,8};
-            if(omni_page==OMNI_SEQ) omni_seq_edit(omni_seq_bank() ? bank2[k] : k,s);
+            static const uint8_t slot_knobs[]={1,6,11,12}, global_knobs[]={0,3,10,8};
+            if(omni_page==OMNI_SEQ) omni_seq_edit(omni_seq_view==1 ? slot_knobs[k] : omni_seq_view==2 ? global_knobs[k] : k,s);
             else omni_turn(k,s);
         }
     (void)panel_enc(EN_PRESET); /* Preview controls cannot load or save a sound. */
@@ -227,8 +236,16 @@ static int omni_preview_input(uint32_t pressed)
 static void omni_value(uint32_t k, char *b)
 {
     if (omni_page == OMNI_SEQ) {
-        if(omni_seq_bank() && k) {
-            if(k==1) str_cpy(b,OMNI_SIZE[os_steps[omni_seq[0]-1].notes-3],16);
+        if(omni_seq_view==1) {
+            os_step_t *step=&os_steps[omni_seq[0]-1];
+            if(k==0) str_cpy(b,OMNI_DEG[step->degree],16);
+            else if(k==1) str_cpy(b,OMNI_SIZE[step->notes-3],16);
+            else if(k==2) { if(!step->inversion) str_cpy(b,"ROOT",5); else fmt_int(b,step->inversion); }
+            else str_cpy(b,step->borrow ? "ON" : "OFF",4);
+            return;
+        }
+        if(omni_seq_view==2 && k) {
+            if(k==1) fmt_int(b,omni_seq[3]);
             else if(k==2) str_cpy(b,OMNI_HARP_MODE[oh_mode],16);
             else fmt_int(b,os_bpm);
             return;
@@ -285,7 +302,7 @@ static void omni_preview_draw(void)
     const uint16_t bg = FA_RGB(0x1B,0x19,0x17);
     uint32_t i;
     char b[32];
-    fa_frame(titles[omni_page]);
+    fa_frame(omni_page==OMNI_SEQ && omni_seq_view ? (omni_seq_view==1 ? "SLOT OPTIONS" : "GLOBAL OPTIONS") : titles[omni_page]);
     if (omni_page == OMNI_SEQ) {
         str_cpy(b,os_running ? "PLAY " : "STOP ",8);
         fmt_int(b+str_len(b), os_running ? os_playhead+1 : omni_seq[0]);
@@ -294,15 +311,22 @@ static void omni_preview_draw(void)
         fa_ctext(120,53,&AF_X,b,FA_OR);
     } else fa_ctext(120, 53, &AF_X, omni_page==OMNI_HARP ? (os_running ? "AUTO RUN / CHORD SYNC" : "AUTO WITH PLAY / STOPPED") : "DIATONIC CHORD SETTINGS", FA_OR);
     if (omni_page == OMNI_SEQ) {
-        str_cpy(b,OMNI_KEY[os_key],16); str_cpy(b+str_len(b),os_minor ? " MINOR" : " MAJOR",8);
-        str_cpy(b+str_len(b)," / POLY CHORDS",24);
+        if(omni_seq_view==1) {
+            str_cpy(b,"EDIT SLOT ",12); fmt_int(b+str_len(b),omni_seq[0]); str_cpy(b+str_len(b)," / ",4);
+            char chord[32]; omni_chord_name(omni_seq[0]-1,chord); str_cpy(b+str_len(b),chord,16);
+        } else {
+            str_cpy(b,OMNI_KEY[os_key],16); str_cpy(b+str_len(b),os_minor ? " MINOR" : " MAJOR",8);
+            str_cpy(b+str_len(b)," / POLY CHORDS",24);
+        }
         fa_ctext(120, 67, &AF_X, b, FA_MU);
-        if(omni_cursor>=16) {
-            for(i=0;i<12;i++) {
+        if(omni_seq_view) {
+            const uint8_t *items=omni_seq_view==1 ? OMNI_SLOT_FOCUS : OMNI_GLOBAL_FOCUS;
+            uint32_t count=omni_seq_view==1 ? 7u : 5u;
+            for(i=0;i<count;i++) {
                 int32_t x=20+(int32_t)(i/6)*100, y=76+(int32_t)(i%6)*11;
-                uint8_t selected=omni_cursor==16+i;
+                uint8_t selected=omni_cursor==items[i];
                 if(selected) { cv_rect(x,y,98,11,FA_OR); cv_rect(x+1,y+1,96,9,bg); }
-                omni_seq_option(i,b);
+                omni_seq_option(items[i]-16,b);
                 fa_ctext(x+49,y+2,&AF_X,b,selected ? FA_OR : FA_CR);
             }
         } else for (i = 0; i < 16; i++) {
@@ -350,9 +374,11 @@ static void omni_preview_draw(void)
     }
     for (i = 0; i < 4; i++) {
         int32_t x = 37+(int32_t)i*55;
-        static const char *const bank2[]={"K1 LEVEL","K2 VOICE","K3 ALGO","K4 TEMPO"};
-        fa_ctext(x, 151, &AF_X, omni_page==OMNI_SEQ && omni_seq_bank() ? bank2[i] : knobs[omni_page-1][i],
-            (omni_page==OMNI_SEQ ? omni_cursor==16+i || (omni_seq_bank() && i && omni_cursor==19+i) : omni_cursor==i) ? FA_OR : FA_MU);
+        static const char *const bank2[]={"K1 LEVEL","K2 LENGTH","K3 ALGO","K4 TEMPO"};
+        static const char *const slot_labels[]={"K1 DEG","K2 VOICE","K3 INVERT","K4 BORROW"};
+        static const uint8_t slot_focus[]={17,20,26,27}, global_focus[]={16,19,21,22};
+        fa_ctext(x, 151, &AF_X, omni_page==OMNI_SEQ && omni_seq_view ? (omni_seq_view==1 ? slot_labels[i] : bank2[i]) : knobs[omni_page-1][i],
+            (omni_page==OMNI_SEQ ? (omni_seq_view && omni_cursor==(omni_seq_view==1 ? slot_focus[i] : global_focus[i])) : omni_cursor==i) ? FA_OR : FA_MU);
         omni_value(i,b);
         fa_ctext(x, 168, &AF_S, b, FA_CR);
     }
@@ -373,7 +399,7 @@ static void omni_preview_draw(void)
         static const char *const options[]={"LEVEL","DEGREE","BEATS","LENGTH","VOICING","HARP ALGO","TEMPO","STEP MODE","HARMONY","BUILDER","INVERSION","BORROW"};
         if(omni_cursor<16) {
             str_cpy(b,"SLOT ",8); fmt_int(b+str_len(b),omni_cursor+1);
-            str_cpy(b+str_len(b)," / SELECT: OPTIONS",22);
+            str_cpy(b+str_len(b)," / ALGO: DEGREE",22);
         } else {
             str_cpy(b,options[omni_cursor-16],16);
             if(omni_cursor==23) { str_cpy(b+str_len(b),": ",3); str_cpy(b+str_len(b),OMNI_MODE[os_steps[omni_seq[0]-1].mode],8); }
@@ -383,6 +409,6 @@ static void omni_preview_draw(void)
     } else fa_ctext(120, 189, &AF_X, omni_cursor < 4 ? "SELECT: MORE / ALGO: EDIT" :
         omni_page == OMNI_BUILD || omni_page == OMNI_HARMONY ? "ALGO: BACK" :
         omni_cursor == 4 ? "ALGO: OPEN HARMONY" : "ALGO: OPEN BUILDER", omni_cursor >= 4 ? FA_OR : FA_MU);
-    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "MANUAL NOTE EDITS NOT WIRED" : omni_page==OMNI_SEQ ? "SELECT: MOVE / ALGO: EDIT" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
+    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "MANUAL NOTE EDITS NOT WIRED" : omni_page==OMNI_SEQ ? "SEQ: NEXT PAGE / SELECT: MOVE" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
 }
 #endif
