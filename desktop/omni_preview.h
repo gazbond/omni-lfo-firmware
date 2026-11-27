@@ -13,6 +13,7 @@ static int16_t omni_harmony[4] = {0, 0, 0, 0};
 static const char *const OMNI_DEG[] = {"I", "ii", "iii", "IV", "V", "vi", "vii"};
 static const char *const OMNI_KEY[] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 static const char *const OMNI_SHAPE[] = {"TRI", "SINE", "UP", "DOWN"};
+static const char *const OMNI_HARP_MODE[]={"LFO","GLISS","BISB"};
 static const char *const OMNI_RATE[] = {"1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR"};
 static const char *const OMNI_SIZE[] = {"TRIAD", "7TH", "9TH", "11TH"};
 static const char *const OMNI_MODE[] = {"PLAY", "REST", "TIE"};
@@ -98,6 +99,11 @@ static void omni_turn(uint32_t row, int32_t s)
     if(omni_page==OMNI_HARP && row>=5) {
         if(row==5) oh_low=(uint8_t)clamp(oh_low+s,0,oh_high);
         if(row==6) oh_high=(uint8_t)clamp(oh_high+s,oh_low,127);
+        if(row==8) oh_mode=(uint8_t)clamp(oh_mode+s,0,2);
+        if(row==9) oh_fill=(uint8_t)clamp(oh_fill+s,0,1);
+        if(row==10) oh_rate_ms=(uint16_t)clamp(oh_rate_ms+s*5,20,1000);
+        if(row==11) oh_velocity_low=(uint8_t)clamp(oh_velocity_low+s,1,127);
+        if(row==12) oh_velocity_high=(uint8_t)clamp(oh_velocity_high+s,1,127);
         if(row==7) oh_gate_ms=(uint16_t)clamp(oh_gate_ms+s*10,20,500);
         ui.force=1; return;
     }
@@ -166,7 +172,7 @@ static int omni_preview_input(uint32_t pressed)
         return 0;
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
-        uint32_t n = omni_page == OMNI_SEQ ? 10u : omni_page==OMNI_HARP ? 8u : 5u;
+        uint32_t n = omni_page == OMNI_SEQ ? 10u : omni_page==OMNI_HARP ? 13u : 5u;
         int32_t cursor = ((int32_t)omni_cursor + s % (int32_t)n + (int32_t)n) % (int32_t)n;
         omni_cursor = (uint8_t)cursor; ui.force = 1;
     }
@@ -242,10 +248,13 @@ static void omni_preview_draw(void)
         fa_ctext(120, 68, &AF_S, b, FA_CR);
         for (i = 0; i < 192; i++) {
             int32_t h=oh_lfo(i*65535/191);
+            if(oh_mode==1 && oh_controls[3]<2)
+                h=i<96 ? (int32_t)i*65535/96-32768 : 98303-(int32_t)i*65535/96;
+            if(oh_mode==2) h=(i/24)%2 ? 32767 : -32768;
             h=(int32_t)oh_controls[0]+(int32_t)((int64_t)oh_controls[1]*h/(2*32768));
             cv_pset(24+(int32_t)i, 128-clamp(h,0,100)*36/100, FA_OR);
         }
-        str_cpy(b,"MONO / ",16);
+        str_cpy(b,OMNI_HARP_MODE[oh_mode],8); str_cpy(b+str_len(b)," / ",4);
         if(oh_note<128) { str_cpy(b+str_len(b),OMNI_KEY[oh_note%12],4); fmt_int(b+str_len(b),oh_note/12-1); }
         else str_cpy(b+str_len(b),"-",2);
         fa_ctext(120, 131, &AF_X, b, FA_MU);
@@ -273,8 +282,11 @@ static void omni_preview_draw(void)
         fa_ctext(x, 168, &AF_S, b, FA_CR);
     }
     if(omni_page==OMNI_HARP && omni_cursor>=5) {
-        str_cpy(b,omni_cursor==5 ? "LOW NOTE: " : omni_cursor==6 ? "HIGH NOTE: " : "GATE MS: ",16);
-        fmt_int(b+str_len(b),omni_cursor==5 ? oh_low : omni_cursor==6 ? oh_high : oh_gate_ms);
+        static const char *const names[]={"LOW: ","HIGH: ","GATE MS: ","MODE: ","FILL PERIOD: ","RATE MS: ","LOW VELOCITY: ","HIGH VELOCITY: "};
+        str_cpy(b,names[omni_cursor-5],20);
+        if(omni_cursor==8) str_cpy(b+str_len(b),OMNI_HARP_MODE[oh_mode],8);
+        else if(omni_cursor==9) str_cpy(b+str_len(b),oh_fill ? "ON" : "OFF",4);
+        else fmt_int(b+str_len(b),omni_cursor==5 ? oh_low : omni_cursor==6 ? oh_high : omni_cursor==7 ? oh_gate_ms : omni_cursor==10 ? oh_rate_ms : omni_cursor==11 ? oh_velocity_low : oh_velocity_high);
         fa_ctext(120,189,&AF_X,b,FA_OR);
     } else if (omni_page == OMNI_SEQ && omni_cursor>=6) {
         if (omni_cursor==6) { str_cpy(b,"VOICING: ",16); str_cpy(b+str_len(b),OMNI_SIZE[os_steps[omni_seq[0]-1].notes-3],16); }

@@ -4,7 +4,7 @@
 #include "omni_harp.h"
 static void omni_harp_emit(uint8_t on, uint8_t note)
 {
-    if(on) trk_note_on(&trk[2],note,88);
+    if(on) trk_note_on(&trk[2],note,oh_velocity);
     else trk_note_off(&trk[2],note);
 }
 static void omni_audio_emit(uint8_t on, uint8_t note)
