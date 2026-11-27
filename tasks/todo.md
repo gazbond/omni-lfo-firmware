@@ -3,7 +3,7 @@
 Desktop chord playback is implemented; remaining instrument work is listed below. Follow plan.md for the full instrument.
 
 - [x] **Desktop preview:** run FMini-1 locally with altered ARP/SEQ screens and builder/harmony placeholders. Originally UI-only; extended by the chord playback milestone below. Browser verification completed on 27 November.
-- [x] **Desktop chord playback (27 November):** PLAY/STOP, per-step degree/beats, 1–16 steps, 3–6-note diatonic voicings, major/minor key selection, tempo, REST/TIE and loop-boundary length updates. Dedicated poly part preserves live-key ownership. Timeline, panel, WASM audio and browser transport checks passed. Extended by the automatic harp milestone below.
+- [x] **Desktop chord playback (27 November):** PLAY/STOP, per-step degree/beats, 1–16 steps, 3–6-note diatonic voicings, major/minor key selection, tempo, REST/TIE and immediate length updates. Dedicated poly part preserves live-key ownership. Timeline, panel, WASM audio and browser transport checks passed. Extended by the automatic harp milestone below.
 
 - [x] **Desktop automatic harp and shared sound (27 November):** mono chord-following sweep, offset/depth/rate/shape, range/gate, automatic PLAY/STOP, number-free resolved chord labels and builder degree/size edits. Both generated parts follow the main instrument during playback. Host, WASM and browser checks passed. Manual keyboard edits, clocked repetition, persistence, external sync and hardware verification remain pending.
 

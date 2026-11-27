@@ -21,8 +21,13 @@ int main(void)
     advance(22016); assert(os_playhead==0);
     advance(32); assert(os_playhead==0); /* next block starts at 22080, within 32 samples */
     advance(32); assert(os_playhead==1 && ons==6 && offs==3);
-    os_length_requested=1; assert(os_length==8);
-    advance(44100*4); assert(os_length==1 && os_playhead==0);
+    os_set_length(1); assert(os_length==1);
+    advance(32); assert(os_playhead==0 && os_phase==32*os_step_bpm);
+    assert(offs==ons-3); /* Old chord released; first chord replaces it. */
+    os_set_length(4); assert(os_length==4);
+    uint64_t phase=os_phase; advance(32);
+    assert(os_playhead==0 && os_phase==phase+32*os_step_bpm);
+    os_set_length(1); advance(44100*4); assert(os_length==1 && os_playhead==0);
     os_request=2; advance(32); assert(!os_running && ons==offs);
     for (int i=0;i<128;i++) assert(!gates[i]);
     os_length_requested=3;

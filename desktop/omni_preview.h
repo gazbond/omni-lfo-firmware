@@ -124,8 +124,7 @@ static void omni_turn(uint32_t row, int32_t s)
     if (omni_page == OMNI_SEQ) {
         if (row == 1) os_steps[omni_seq[0]-1].degree = (uint8_t)omni_seq[1];
         if (row == 2) os_steps[omni_seq[0]-1].beats = (uint8_t)omni_seq[2];
-        os_length_requested = (uint8_t)omni_seq[3];
-        if (!os_running) os_length = os_length_requested;
+        if(row==3) os_set_length((uint8_t)omni_seq[3]);
         omni_sync_step();
     } else if (omni_page == OMNI_HARMONY) {
         os_key=(uint8_t)omni_harmony[0]; os_minor=(uint8_t)omni_harmony[1]; os_transpose=(int8_t)omni_harmony[2];
@@ -278,7 +277,7 @@ static void omni_preview_draw(void)
     } else fa_ctext(120, 53, &AF_X, omni_page==OMNI_HARP ? (os_running ? "AUTO RUN / CHORD SYNC" : "AUTO WITH PLAY / STOPPED") : "DIATONIC CHORD SETTINGS", FA_OR);
     if (omni_page == OMNI_SEQ) {
         str_cpy(b,OMNI_KEY[os_key],16); str_cpy(b+str_len(b),os_minor ? " MINOR" : " MAJOR",8);
-        str_cpy(b+str_len(b),os_length_requested != os_length ? " / LENGTH PENDING" : " / POLY CHORDS",24);
+        str_cpy(b+str_len(b)," / POLY CHORDS",24);
         fa_ctext(120, 67, &AF_X, b, FA_MU);
         if(omni_cursor>=16) {
             for(i=0;i<10;i++) {

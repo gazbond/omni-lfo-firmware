@@ -20,6 +20,12 @@ static uint64_t os_phase;
 static uint32_t os_revision;
 typedef void (*os_emit_t)(uint8_t on, uint8_t note);
 
+static inline void os_set_length(uint8_t length)
+{
+    os_length_requested=os_length=length<1 ? 1 : length>16 ? 16 : length;
+    os_revision++;
+}
+
 static void os_init(void)
 {
     static const uint8_t degrees[4] = {0, 5, 3, 4};
@@ -79,6 +85,10 @@ static void os_tick(uint32_t n, uint32_t rate, os_emit_t emit)
         os_enter(emit);
     }
     if (!os_running) return;
+    if(os_length!=os_length_requested) os_set_length(os_length_requested);
+    if(os_playhead>=os_length) {
+        os_release(emit); os_playhead=0; os_phase=0; os_enter(emit);
+    }
     while (os_phase >= (uint64_t)rate*60*os_step_beats) {
         uint16_t previous_bpm = os_step_bpm;
         os_phase -= (uint64_t)rate*60*os_step_beats;

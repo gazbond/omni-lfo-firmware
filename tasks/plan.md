@@ -37,7 +37,7 @@ Start with major and natural minor. Choosing a degree generates its scale chord;
 - Each step stores its chord, duration in beats and PLAY / REST / TIE state.
 - PLAY sounds the chord; REST silences both parts; TIE keeps the preceding harmony without retriggering. A leading tie is silent.
 - Loop after the last active step. Eight four-beat steps = eight bars in 4/4.
-- Shortening preserves hidden steps. Live length changes apply at the next loop boundary; stopped edits apply immediately.
+- Shortening preserves hidden steps. Length changes apply immediately. If the playhead is beyond the new length, restart step 1; otherwise preserve its position and timing.
 - Builder edits affect stored steps, not the sounding chord; playback picks them up at the next step entry.
 
 ## Harp
@@ -83,7 +83,7 @@ Six chord notes plus mono harp play reliably; notes match the edited harmony; ti
 Source: https://github.com/ruppert/fmini-1
 UI reference: https://ruppert.github.io/fmini-1/manual/fm1/
 
-Pinned FMini-1 source and baseline builds are available locally; see ../DEVELOPMENT.md. As of 27 November, the desktop chord sequencer plays per-step 3–6-note diatonic chords on a reserved poly part with independent live-key ownership. PLAY/STOP, timing, REST/TIE, key/scale, tempo and loop-boundary length edits are implemented and tested; see ../desktop/README.md. Internal-clock events quantize to 32-sample blocks while retaining fractional beat phase. The desktop mono harp now runs automatically with PLAY; both generated parts follow the main instrument during playback. Chord slots display resolved names without numbers, and builder degree/size edits are wired. Manual keyboard editing, persistence, MIDI sync, clocked harp repetition and hardware capacity remain pending. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
+Pinned FMini-1 source and baseline builds are available locally; see ../DEVELOPMENT.md. As of 27 November, the desktop chord sequencer plays per-step 3–6-note diatonic chords on a reserved poly part with independent live-key ownership. PLAY/STOP, timing, REST/TIE, key/scale, tempo and immediate length edits are implemented and tested; see ../desktop/README.md. Internal-clock events quantize to 32-sample blocks while retaining fractional beat phase. The desktop mono harp now runs automatically with PLAY; both generated parts follow the main instrument during playback. Chord slots display resolved names without numbers, and builder degree/size edits are wired. Manual keyboard editing, persistence, MIDI sync, clocked harp repetition and hardware capacity remain pending. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
 
 ## Confirmed Kontakt harp reference
 
