@@ -5,6 +5,7 @@
 #define OMNI_PREVIEW_H
 #include "omni_sequence.h"
 enum { OMNI_OFF, OMNI_SEQ, OMNI_HARP, OMNI_BUILD, OMNI_HARMONY };
+static uint8_t omni_root_armed;
 static uint8_t omni_seq_view; /* 0 grid, 1 slot options, 2 global options */
 static const uint8_t OMNI_SLOT_FOCUS[]={17,18,20,23,26,27,25};
 static const uint8_t OMNI_GLOBAL_FOCUS[]={16,19,21,22,24};
@@ -71,7 +72,7 @@ static void omni_open(uint8_t page)
 {
     if ((page == OMNI_BUILD || page == OMNI_HARMONY) &&
         (omni_page == OMNI_SEQ || omni_page == OMNI_HARP)) omni_return = omni_page;
-    omni_page = page; omni_cursor = 0;
+    omni_page = page; omni_cursor = 0; omni_root_armed=0;
     fa_sv = fa_ar = fa_sq = fa_sc = fa_sq_rec = fa_tp = fmg_fx = 0;
     fa_arp_down = fa_seq_down = fa_rec_down = 0;
     fa_pp_until = fa_cpu_until = fa_msg_until = 0;
@@ -96,6 +97,8 @@ static void omni_turn(uint32_t row, int32_t s)
         omni_seq[0]=(int16_t)clamp(omni_seq[0]+s,1,omni_seq[3]);
         omni_sync_step(); omni_cursor=(uint8_t)row; ui.force=1; return;
     }
+    if(omni_page==OMNI_BUILD && row==7) { omni_root_armed=s>0; ui.force=1; return; }
+    if(omni_page==OMNI_BUILD && row==8) { os_steps[omni_seq[0]-1].root_shift=0; omni_root_armed=0; ui.force=1; return; }
     if((omni_page==OMNI_SEQ && row==12) || (omni_page==OMNI_BUILD && row==6)) {
         os_step_t *step=&os_steps[omni_seq[0]-1];
         step->borrow=(uint8_t)clamp(step->borrow+s,0,1); ui.force=1; return;
@@ -162,6 +165,21 @@ static void omni_seq_edit(uint32_t row, int32_t s)
     if(omni_page==OMNI_SEQ) omni_cursor=focus<16 ? (uint8_t)(omni_seq[0]-1) : focus;
 }
 
+static void omni_keyboard(uint32_t edges)
+{
+    if(omni_page!=OMNI_BUILD || !omni_root_armed) return;
+    for(uint32_t k=0;k<27;k++) if(edges&(1u<<k)) {
+        os_step_t *step=&os_steps[omni_seq[0]-1], root=*step;
+        uint8_t notes[6]; root.inversion=0; root.root_shift=0;
+        int32_t pitch=kb_map(&trk[0],k);
+        if(pitch>=0 && pitch<=127 && os_resolve(&root,notes)) {
+            root.root_shift=(int16_t)(pitch-notes[0]);
+            if(os_resolve(&root,notes)) { step->root_shift=root.root_shift; omni_root_armed=0; ui.force=1; }
+        }
+        break;
+    }
+}
+
 static int omni_preview_input(uint32_t pressed)
 {
     uint32_t k;
@@ -205,7 +223,7 @@ static int omni_preview_input(uint32_t pressed)
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
         uint32_t length=(uint32_t)omni_seq[3];
-        uint32_t n=omni_page==OMNI_HARP ? 13u : omni_page==OMNI_BUILD ? 7u : 5u;
+        uint32_t n=omni_page==OMNI_HARP ? 13u : omni_page==OMNI_BUILD ? 9u : 5u;
         int32_t position=omni_cursor;
         const uint8_t *items=0;
         if(omni_page==OMNI_SEQ) {
@@ -369,7 +387,7 @@ static void omni_preview_draw(void)
         }
         fa_ctext(120, 103, &AF_X, b, FA_OR);
         fa_ctext(120, 116, &AF_X, "DEGREE / SIZE EDIT SELECTED STEP", FA_MU);
-        fa_ctext(120, 130, &AF_X, "LATCH / ADD / REMOVE NOT WIRED", FA_MU);
+        fa_ctext(120, 130, &AF_X, omni_root_armed ? "PLAY A KEY TO LATCH ROOT" : "SELECT: ROOT LATCH / RESET", FA_MU);
     } else {
         fa_ctext(120, 75, &AF_L, OMNI_KEY[omni_harmony[0]], FA_OR);
         fa_ctext(120, 103, &AF_M, omni_harmony[1] ? "NATURAL MINOR" : "MAJOR", FA_CR);
@@ -385,7 +403,9 @@ static void omni_preview_draw(void)
         omni_value(i,b);
         fa_ctext(x, 168, &AF_S, b, FA_CR);
     }
-    if(omni_page==OMNI_BUILD && omni_cursor==6) {
+    if(omni_page==OMNI_BUILD && omni_cursor>=7) {
+        fa_ctext(120,189,&AF_X,omni_cursor==7 ? (omni_root_armed ? "ROOT LATCH: ARMED" : "ROOT LATCH / ALGO: ARM") : "ROOT RESET / ALGO: APPLY",FA_OR);
+    } else if(omni_page==OMNI_BUILD && omni_cursor==6) {
         str_cpy(b,"BORROW: ",12); str_cpy(b+str_len(b),os_steps[omni_seq[0]-1].borrow ? "ON" : "OFF",4);
         fa_ctext(120,189,&AF_X,b,FA_OR);
     } else if(omni_page==OMNI_BUILD && omni_cursor==5) {
@@ -412,6 +432,6 @@ static void omni_preview_draw(void)
     } else fa_ctext(120, 189, &AF_X, omni_cursor < 4 ? "SELECT: MORE / ALGO: EDIT" :
         omni_page == OMNI_BUILD || omni_page == OMNI_HARMONY ? "ALGO: BACK" :
         omni_cursor == 4 ? "ALGO: OPEN HARMONY" : "ALGO: OPEN BUILDER", omni_cursor >= 4 ? FA_OR : FA_MU);
-    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "MANUAL NOTE EDITS NOT WIRED" : omni_page==OMNI_SEQ ? "SEQ: NEXT PAGE / SELECT: MOVE" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
+    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "ADD / REMOVE STILL PENDING" : omni_page==OMNI_SEQ ? "SEQ: NEXT PAGE / SELECT: MOVE" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
 }
 #endif

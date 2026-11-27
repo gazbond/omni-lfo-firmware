@@ -79,3 +79,5 @@ Press SEQ once for the grid, again for SLOT OPTIONS, again for GLOBAL OPTIONS, t
 Slot options: degree, beats, voicing, PLAY/REST/TIE, inversion, borrow and builder. Global options: level, length, harp mode, tempo and harmony. The grid knobs remain level/degree/beats/length. Slot-options knobs are degree/voicing/inversion/borrow; global-options knobs are level/length/harp mode/tempo. This supersedes the earlier focus-dependent banks and combined options menu.
 
 REC toggles between the selected slot’s chord builder and SLOT OPTIONS. The selected slot is preserved on each press.
+
+Builder root capture: SELECT → ROOT LATCH, turn ALGORITHM right, then play a keyboard key. The captured root stays after release and is stored as a per-step shift, so later key/transpose changes move it too. SELECT → ROOT RESET and turn ALGORITHM restores the diatonic root. Keyboard notes still audition the main instrument. Add/remove capture and save/recall remain pending.

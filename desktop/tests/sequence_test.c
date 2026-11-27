@@ -11,7 +11,7 @@ int main(void)
     uint8_t notes[6];
     const uint8_t major[6] = {48,52,55,59,62,65};
     const uint8_t minor[3] = {50,53,56};
-    os_step_t chord = {0,1,6,OS_PLAY,0,0};
+    os_step_t chord = {0,1,6,OS_PLAY,0,0,0};
     assert(os_resolve(&chord,notes) == 6 && !memcmp(notes,major,6));
     chord.notes=3; chord.inversion=1;
     const uint8_t first[3]={52,55,60};
@@ -29,6 +29,9 @@ int main(void)
     chord.degree=5;
     const uint8_t borrowed_a[3]={57,61,64};
     assert(os_resolve(&chord,notes)==3 && !memcmp(notes,borrowed_a,3));
+    chord.root_shift=12;
+    assert(os_resolve(&chord,notes)==3 && notes[0]==69 && notes[1]==73);
+    chord.root_shift=0;
     chord.borrow=0;
     os_minor=1; chord.degree=1; chord.notes=3;
     assert(os_resolve(&chord,notes)==3 && !memcmp(notes,minor,3));
@@ -50,9 +53,9 @@ int main(void)
     os_request=2; advance(32); assert(!os_running && ons==offs);
     for (int i=0;i<128;i++) assert(!gates[i]);
     os_length_requested=3;
-    os_steps[0]=(os_step_t){0,1,6,OS_PLAY,0,0};
-    os_steps[1]=(os_step_t){3,1,3,OS_TIE,0,0};
-    os_steps[2]=(os_step_t){4,1,3,OS_REST,0,0};
+    os_steps[0]=(os_step_t){0,1,6,OS_PLAY,0,0,0};
+    os_steps[1]=(os_step_t){3,1,3,OS_TIE,0,0,0};
+    os_steps[2]=(os_step_t){4,1,3,OS_REST,0,0,0};
     os_request=1; advance(32); int before=ons; assert(os_note_count==6);
     advance(22080); assert(os_playhead==1 && ons==before && os_note_count==6);
     advance(22080); assert(os_playhead==2 && os_note_count==0);
@@ -61,7 +64,7 @@ int main(void)
     os_request=2; advance(32);
     /* A prime BPM and irregular block size must keep long-run beat phase. */
     os_bpm=137; os_length_requested=16;
-    for(int i=0;i<16;i++) os_steps[i]=(os_step_t){0,1,3,OS_PLAY,0,0};
+    for(int i=0;i<16;i++) os_steps[i]=(os_step_t){0,1,3,OS_PLAY,0,0,0};
     os_request=1; advance(44100*60); os_tick(0,44100,emit);
     assert(os_playhead==137%16 && os_phase==0);
     os_request=2; advance(32); assert(ons==offs);

@@ -64,6 +64,9 @@ int main(int argc, char **argv)
         omni_open(OMNI_BUILD);
         omni_turn(0,1); omni_turn(1,1);
         omni_chord_name(2,name); assert(!strcmp(name,"G7"));
+        omni_turn(7,1); assert(omni_root_armed);
+        omni_keyboard(1u<<7); assert(!omni_root_armed && os_steps[2].root_shift);
+        omni_turn(8,1); assert(!os_steps[2].root_shift);
         omni_turn(6,1); omni_chord_name(2,name); assert(!strcmp(name,"Gm7"));
         omni_turn(6,-1); omni_chord_name(2,name); assert(!strcmp(name,"G7"));
         omni_turn(5,2); assert(os_steps[2].inversion==2);
@@ -89,8 +92,8 @@ int main(int argc, char **argv)
             }
         os_key=os_minor=0; os_transpose=0;
         omni_harmony[0]=omni_harmony[1]=omni_harmony[2]=0;
-        os_steps[0]=(os_step_t){0,4,3,OS_PLAY,0,0};
-        os_steps[2]=(os_step_t){3,4,3,OS_PLAY,0,0};
+        os_steps[0]=(os_step_t){0,4,3,OS_PLAY,0,0,0};
+        os_steps[2]=(os_step_t){3,4,3,OS_PLAY,0,0,0};
         omni_open(OMNI_OFF);
     }
     TSEL->p[P_AMODE] = 0;

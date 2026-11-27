@@ -43,6 +43,7 @@ def main():
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
     edits = {
+        "    (void)fm1_input_note_edges();": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_keyboard(fm1_input_note_edges());\n#else\n    (void)fm1_input_note_edges();\n#endif",
         "static void fa_scene(void)": '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_preview.h"\n#endif\n\nstatic void fa_scene(void)',
         "        fa_scene();": "        fa_scene();\n#ifdef OMNI_DESKTOP_PREVIEW\n        if (omni_page) omni_preview_draw();\n#endif",
         "    fa_buttons(pressed);": "#ifdef OMNI_DESKTOP_PREVIEW\n    if (omni_preview_input(pressed)) return;\n#endif\n    fa_buttons(pressed);",
