@@ -238,6 +238,26 @@ static void omni_value(uint32_t k, char *b)
     }
 }
 
+static void omni_seq_option(uint32_t option, char *b)
+{
+    static const char *const labels[]={"LEVEL ","DEGREE ","BEATS ","LENGTH ","VOICE ","HARP ","TEMPO ","MODE ","KEY ","BUILD "};
+    str_cpy(b,labels[option],12);
+    char *v=b+str_len(b);
+    os_step_t *step=&os_steps[omni_seq[0]-1];
+    switch(option) {
+    case 0: if(!os_chord_level) str_cpy(v,"OFF",4); else { fmt_int(v,os_chord_level); str_cpy(b+str_len(b),"%",2); } break;
+    case 1: str_cpy(v,OMNI_DEG[step->degree],8); break;
+    case 2: fmt_int(v,step->beats); break;
+    case 3: fmt_int(v,omni_seq[3]); break;
+    case 4: str_cpy(v,OMNI_SIZE[step->notes-3],8); break;
+    case 5: str_cpy(v,OMNI_HARP_MODE[oh_mode],8); break;
+    case 6: fmt_int(v,os_bpm); break;
+    case 7: str_cpy(v,OMNI_MODE[step->mode],8); break;
+    case 8: str_cpy(v,OMNI_KEY[os_key],4); str_cpy(b+str_len(b),os_minor ? " MIN" : " MAJ",5); break;
+    case 9: str_cpy(v,"OPEN",5); break;
+    }
+}
+
 static void omni_preview_draw(void)
 {
     static const char *const titles[] = {"", "CHORD SEQUENCER", "HARP ARPEGGIATOR", "CHORD BUILDER", "HARMONY"};
@@ -260,7 +280,15 @@ static void omni_preview_draw(void)
         str_cpy(b,OMNI_KEY[os_key],16); str_cpy(b+str_len(b),os_minor ? " MINOR" : " MAJOR",8);
         str_cpy(b+str_len(b),os_length_requested != os_length ? " / LENGTH PENDING" : " / POLY CHORDS",24);
         fa_ctext(120, 67, &AF_X, b, FA_MU);
-        for (i = 0; i < 16; i++) {
+        if(omni_cursor>=16) {
+            for(i=0;i<10;i++) {
+                int32_t x=20+(int32_t)(i/5)*100, y=77+(int32_t)(i%5)*13;
+                uint8_t selected=omni_cursor==16+i;
+                if(selected) { cv_rect(x,y,98,12,FA_OR); cv_rect(x+1,y+1,96,10,bg); }
+                omni_seq_option(i,b);
+                fa_ctext(x+49,y+2,&AF_X,b,selected ? FA_OR : FA_CR);
+            }
+        } else for (i = 0; i < 16; i++) {
             int32_t x = 21 + (int32_t)(i % 4) * 50, y = 76 + (int32_t)(i / 4) * 18;
             uint16_t c = os_running && i==os_playhead ? FA_OR : i < os_length ? FA_RED : FA_LINE;
             if (i+1 == (uint32_t)omni_seq[0]) cv_rect(x-1,y-1,49,19,FA_CR);
@@ -322,7 +350,7 @@ static void omni_preview_draw(void)
         static const char *const options[]={"LEVEL","DEGREE","BEATS","LENGTH","VOICING","HARP ALGO","TEMPO","STEP MODE","HARMONY","BUILDER"};
         if(omni_cursor<16) {
             str_cpy(b,"SLOT ",8); fmt_int(b+str_len(b),omni_cursor+1);
-            str_cpy(b+str_len(b)," / ALGO: DEGREE",20);
+            str_cpy(b+str_len(b)," / SELECT: OPTIONS",22);
         } else {
             str_cpy(b,options[omni_cursor-16],16);
             if(omni_cursor==23) { str_cpy(b+str_len(b),": ",3); str_cpy(b+str_len(b),OMNI_MODE[os_steps[omni_seq[0]-1].mode],8); }
@@ -332,6 +360,6 @@ static void omni_preview_draw(void)
     } else fa_ctext(120, 189, &AF_X, omni_cursor < 4 ? "SELECT: MORE / ALGO: EDIT" :
         omni_page == OMNI_BUILD || omni_page == OMNI_HARMONY ? "ALGO: BACK" :
         omni_cursor == 4 ? "ALGO: OPEN HARMONY" : "ALGO: OPEN BUILDER", omni_cursor >= 4 ? FA_OR : FA_MU);
-    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "MANUAL NOTE EDITS NOT WIRED" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
+    fa_ctext(120, 200, &AF_X, omni_page == OMNI_BUILD ? "MANUAL NOTE EDITS NOT WIRED" : omni_page==OMNI_SEQ ? "SELECT: MOVE / ALGO: EDIT" : "PLAY: START/STOP / SELECT: MORE", FA_MU);
 }
 #endif

@@ -171,6 +171,13 @@ int main(int argc, char **argv)
         assert(!memcmp(patch, fmini_patch[0], sizeof patch));
     }
     ui.force = 1; fa_draw(); dump(out, 100);
+    fturn(EN_SELECT,20-omni_cursor);
+    for(int option=0;option<10;option++) {
+        char label[32]; omni_seq_option(option,label);
+        assert(label[0] && text_w(&AF_X,label)<=94);
+    }
+    ui.force=1; fa_draw(); dump(out,104);
+    fturn(EN_SELECT,-omni_cursor);
     fpress(B_ARP);
     assert(omni_page == OMNI_HARP);
     fturn(EN_K1, 1000); assert(omni_harp[0] == 100);
