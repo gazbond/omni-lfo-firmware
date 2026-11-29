@@ -10,7 +10,7 @@ Open http://127.0.0.1:8790/ and click to enable audio. Allow the initial splash 
 
 ## Controls
 
-Each button cycles its own three views. Opening from another page starts at view 1. SELECT stays within the current view; ALGORITHM edits the selected parameter (degree on the chord grid, note count on the note grid). Knobs do not move selection.
+Each button cycles its own three views. Opening from another page starts at view 1. SELECT stays within the current view; ALGORITHM edits the selected parameter (degree on the chord grid, the highlighted control on ARP). Knobs do not move selection.
 
 | SEQ view | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
@@ -64,3 +64,5 @@ Generated settings and original takes are session-only; normal upstream flash st
 GPL-3.0-only. FMini-1 v2.6.7 and upstream attribution remain visible.
 
 LOW cannot be raised above HIGH; HIGH cannot be lowered below LOW. Both limits support MIDI 0–127 and display note names/octaves. ORIGINAL recording and playback ignore these limits.
+
+On ARP, SELECT focuses visible controls (NOTES/RATE/GATE/ORDER on the main view), never individual pattern slots. ALGORITHM edits the focused control; the grid shows playback and recording position only. During ORIGINAL recording, SELECT retains native rest/back behavior.

@@ -96,6 +96,13 @@ int main(int argc,char **argv)
         }
         assert(on_division==15); fturn(EN_K2,-11); assert(on_division==2);
     }
+    {
+        int length=on_length;
+        fturn(EN_SELECT,1); assert(omni_cursor==1);
+        fturn(EN_ALGO,1); assert(on_division==5 && on_length==length);
+        fturn(EN_ALGO,-1); assert(on_division==2);
+        fturn(EN_SELECT,3); assert(omni_cursor==0);
+    }
     fpress(B_ARP); assert(omni_view==1);
     fturn(EN_K3,127); assert(on_low==on_high);
     fturn(EN_K4,-127); assert(on_high==on_low);

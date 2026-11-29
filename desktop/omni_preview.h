@@ -51,7 +51,7 @@ static void omni_slot_wrap(const char *name, char *top, char *bottom)
 static uint8_t omni_count(void)
 {
     if(omni_page==OMNI_SEQ) return !omni_view ? os_length : 4;
-    return !omni_view ? (on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length) : omni_view==1 ? 4 : 3;
+    return omni_view==2 ? 3 : 4;
 }
 static void omni_disarm(void) { fa_sq_rec=fa_rec_down=fa_rec_done=0; omni_root_armed=0; }
 static void omni_open(uint8_t page)
@@ -179,7 +179,7 @@ static int omni_preview_input(uint32_t pressed)
         }
         ui.force=1;
     }
-    if((delta=panel_enc(EN_ALGO))) omni_edit(!omni_view ? 0 : omni_cursor,delta);
+    if((delta=panel_enc(EN_ALGO))) omni_edit(omni_page==OMNI_SEQ && !omni_view ? 0 : omni_cursor,delta);
     for(uint32_t k=0;k<4;k++) if((delta=panel_enc(EN_K1+k))) omni_edit(k,delta);
     (void)panel_enc(EN_PRESET);
     return 1;
@@ -252,7 +252,6 @@ static void omni_preview_draw(void)
             uint32_t length=on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length;
             for(uint32_t i=0;i<NSTEP;i++) {
                 int32_t x=23+(i%16)*12,y=80+(i/16)*15;
-                if(i==omni_cursor) cv_rect(x-1,y-1,12,13,FA_CR);
                 uint16_t color=i>=length ? FA_LINE : on_source && !trk[0].step[i].n ? FA_MU : FA_RED;
                 if(os_running && i==trk[2].seq_idx) color=FA_OR;
                 if(fa_sq_rec && i==fa_sq_cur) color=FA_CR;
@@ -268,7 +267,7 @@ static void omni_preview_draw(void)
         int32_t x=37+k*55;
         if(!labels[k][0]) continue;
         str_cpy(b,"K",2); fmt_int(b+1,k+1); str_cpy(b+str_len(b)," ",2); str_cpy(b+str_len(b),labels[k],12);
-        fa_ctext(x,151,&AF_X,b,omni_view && omni_cursor==k ? FA_OR : FA_MU);
+        fa_ctext(x,151,&AF_X,b,(omni_view || omni_page==OMNI_ARP) && omni_cursor==k ? FA_OR : FA_MU);
         omni_value(k,b); fa_ctext(x,168,text_w(&AF_S,b)>51 ? &AF_X : &AF_S,b,FA_CR);
     }
     if(omni_view) {
