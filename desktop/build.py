@@ -30,6 +30,13 @@ def main():
     shutil.copytree(UPSTREAM / "build/gen", STAGE / "build/gen")
     for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h"):
         shutil.copyfile(ROOT / "desktop" / header, STAGE / "firmware/src" / header)
+    fx = STAGE / "firmware/src/fx.c"
+    source = fx.read_text()
+    anchor = "    uint32_t quarter = beat_samples();"
+    if source.count(anchor) != 1:
+        raise SystemExit("Upstream division integration point changed")
+    source = source.replace(anchor, anchor + "\n#ifdef OMNI_DESKTOP_PREVIEW\n    if(div==12) return quarter/12u; /* 1/32T */\n    if(div>=13 && div<=15) return (quarter << (div-10u))/3u; /* whole-note and bar triplets */\n#endif", 1)
+    fx.write_text(source)
     seq = STAGE / "firmware/src/seq.c"
     sequence = seq.read_text()
     sequence = sequence.replace("static void events_block(uint32_t n)", '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_audio.h"\n#endif\nstatic void events_block(uint32_t n)', 1)

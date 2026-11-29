@@ -53,6 +53,14 @@ int main(int argc,char **argv)
     const char *out=argc>1 ? argv[1] : ".";
     for(uint32_t i=0;i<G_COUNT;i++) song.g[i]=GP[i].def;
     panel_init(); fb_names_init(); fa_init(); os_init();
+    {
+        const uint8_t straight[]={0,1,2,3,6,7,8,9},triplet[]={11,4,5,12,10,13,14,15};
+        song.g[G_BPM]=120;
+        for(int i=0;i<8;i++) {
+            int32_t error=(int32_t)(div_samples(triplet[i])*3)-(int32_t)(div_samples(straight[i])*2);
+            assert(error>=-3 && error<=3);
+        }
+    }
     fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_OFF);
     fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view);
     fturn(EN_K4,-6); assert(os_length==2);
@@ -76,6 +84,16 @@ int main(int argc,char **argv)
     fpress(B_PLAY); events_block(32); assert(!os_running && !trk[2].seq_n);
     fpress(B_ARP); assert(omni_page==OMNI_ARP && !omni_view);
     fpress(B_REC); assert(!fa_sq_rec);
+    {
+        const uint8_t rates[]={0,11,1,4,2,5,3,12,6,10,7,13,8,14,9,15};
+        fturn(EN_K2,-128);
+        for(int i=0;i<16;i++) {
+            char value[16]; omni_value(1,value);
+            assert(on_division==rates[i] && value[0]);
+            fturn(EN_K2,1);
+        }
+        assert(on_division==15); fturn(EN_K2,-11); assert(on_division==2);
+    }
     fpress(B_ARP); assert(omni_view==1); ui.force=1; fa_draw(); dump(out,104);
     fpress(B_ARP); assert(omni_view==2);
     fturn(EN_K3,1); assert(on_source);

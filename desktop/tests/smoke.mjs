@@ -45,7 +45,7 @@ turn(5,-3); // K3: one beat for first chord
 turn(6,-6); // K4: two chord slots
 press(8); // ARP
 turn(3,-11); // K1: five-event pattern
-turn(4,-2); // K2: quarter-note rate
+turn(4,-4); // K2: quarter-note rate (straight/T pairs)
 turn(5,63); // K3: long gate, for observing each scheduled note
 press(10);
 assert.equal(e.web_playing(),1);

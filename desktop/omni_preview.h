@@ -10,7 +10,7 @@ static const char *const OMNI_KEY[]={"C","C#","D","Eb","E","F","F#","G","Ab","A"
 static const char *const OMNI_SIZE[]={"TRIAD","7TH","9TH","11TH"};
 static const char *const OMNI_CHORD_MODE[]={"CHORD","REST","HOLD"};
 static const char *const OMNI_ORDER[]={"UP","DOWN","UP-DOWN"};
-static const char *const OMNI_RATE[]={"1/4","1/8","1/16","1/32","1/8T","1/16T","1/2","1/1","2BAR","4BAR","1/2T","1/4T"};
+static const char *const OMNI_RATE[]={"1/4","1/8","1/16","1/32","1/8T","1/16T","1/2","1/1","2BAR","4BAR","1/2T","1/4T","1/32T","1/1T","2BART","4BART"};
 static void omni_chord_name(uint32_t index, char *b)
 {
     uint8_t notes[6];
@@ -68,6 +68,13 @@ static void omni_source(int32_t delta)
     on_source=(uint8_t)clamp(on_source+delta,0,1);
     omni_disarm(); on_revision++; ui.force=1;
 }
+static void omni_rate_turn(int32_t delta)
+{
+    static const uint8_t order[]={0,11,1,4,2,5,3,12,6,10,7,13,8,14,9,15};
+    int32_t position=0;
+    while(position<15 && order[position]!=on_division) position++;
+    on_division=order[clamp(position+delta,0,15)];
+}
 static void omni_edit(uint32_t field,int32_t delta)
 {
     delta=clamp(delta,-128,128);
@@ -100,7 +107,7 @@ static void omni_edit(uint32_t field,int32_t delta)
                 else on_length=(uint8_t)clamp(on_length+delta,1,NSTEP);
                 if(omni_cursor>=omni_count()) omni_cursor=omni_count()-1;
             }
-            if(field==1) on_division=(uint8_t)clamp(on_division+delta,0,11);
+            if(field==1) omni_rate_turn(delta);
             if(field==2) on_gate=(uint8_t)clamp(on_gate+delta,1,127);
             if(field==3 && !on_source) on_order=(uint8_t)clamp(on_order+delta,0,2);
         } else if(omni_view==1) {
@@ -108,7 +115,7 @@ static void omni_edit(uint32_t field,int32_t delta)
             if(field==1 && !on_source) on_order=(uint8_t)clamp(on_order+delta,0,2);
             if(field==2 && !on_source) on_octaves=(uint8_t)clamp(on_octaves+delta,1,4);
         } else {
-            if(field==0) on_division=(uint8_t)clamp(on_division+delta,0,11);
+            if(field==0) omni_rate_turn(delta);
             if(field==1) on_gate=(uint8_t)clamp(on_gate+delta,1,127);
             if(field==2) omni_source(delta);
         }

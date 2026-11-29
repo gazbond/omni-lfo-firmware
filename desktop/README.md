@@ -44,7 +44,7 @@ REC is active only while an ARP view is open and SOURCE is ORIGINAL:
 - Hold REC for 700 ms to clear, using the native clear behavior.
 - Leaving ARP or changing source disarms recording. REC elsewhere has no action.
 
-Native gate fractions and all twelve native rhythmic divisions are retained. Main patch, envelopes, filters, effects and modulation feed the generated part. That part owns its voices independently of the live keyboard; STOP cannot cut a same-pitch live key.
+Native gate fractions and rhythmic divisions are retained. Every straight rate now has an adjacent T (triplet) option: 1/32, 1/16, 1/8, 1/4, 1/2, 1/1, 2BAR and 4BAR. Triplets last two-thirds of the corresponding straight interval; the native scheduler supports the four additional divisions through the staging integration. Main patch, envelopes, filters, effects and modulation feed the generated part. That part owns its voices independently of the live keyboard; STOP cannot cut a same-pitch live key.
 
 ## Build and verification
 
