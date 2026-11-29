@@ -10,7 +10,7 @@ ARP contains the original-style FMini-1 note sequencer, adapted to generate pitc
 
 Remove chord level, the sounding poly chord part, and the entire custom LFO/GLISS/BISB harp engine. No offset, depth, waveform, fill-period, boundary velocity or separate harp patch controls. FMini-1's normal synth LFO remains part of the instrument.
 
-Pending clarification: “number of notes” is provisionally interpreted as ARP pattern length with automatic chord-tone cycling. The alternative is that each pattern step stores a chord-tone number. Resolve this before implementing ARP pitch generation.
+Confirmed: “number of notes” means ARP pattern length with automatic chord-tone cycling. Individual steps do not require pitch entry or chord-tone-number selection in CHORD mode. A five-event pattern can cycle through a three-note chord, for example C–E–G–C–E; the next loop begins at the first pattern event.
 
 ## Buttons and navigation
 
@@ -60,7 +60,7 @@ ORIGINAL mode retains FMini-1's ordinary recorded-pitch sequence and REC behavio
 ## Implementation order
 
 1. Convert the chord timeline to data-only operation. Remove chord level and generated poly chord voices; keep chord resolving, per-slot options, loop behavior and tests.
-2. Replace the custom harp with native sequencer scheduling under ARP. Separate scheduling, chord-tone resolution and note ownership. Confirm the meaning of “number of notes” first.
+2. Replace the custom harp with native sequencer scheduling under ARP. Separate scheduling, chord-tone resolution and note ownership. Use the confirmed pattern-length behavior above.
 3. Implement the three SEQ and three ARP views, visible selections, fixed knob labels per view, and restricted REC behavior. Remove obsolete builder and harp controls.
 4. Verify pattern lengths, inverted/borrowed chords, chord changes at note boundaries, HOLD/REST, immediate shortening, mode changes, native recording, STOP and held-key ownership.
 5. Add versioned performance save/recall and verify device CPU/RAM, timing and flashing separately. Do not assume desktop success proves hardware capacity.

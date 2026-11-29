@@ -2,7 +2,7 @@
 
 29 November 2026. Follow plan.md. The existing desktop build implements the superseded chord + harp design; none of the redesign below is claimed complete.
 
-- [ ] Confirm whether ARP “number of notes” means pattern length or per-step chord-tone numbers.
+- [x] Confirmed: ARP “number of notes” means pattern length; pitches cycle automatically through the current chord.
 - [ ] Make the chord timeline silent; remove chord level and generated poly voices.
 - [ ] Preserve per-slot degree, size, duration, inversion, borrow, root latch and CHORD/HOLD/REST.
 - [ ] Preserve immediate length updates, hidden steps and active-slot-only selection.
