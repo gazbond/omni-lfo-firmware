@@ -9,7 +9,7 @@
 - [ ] Replace the custom harp with native-style note sequencing under ARP.
 - [ ] Resolve generated pitches from ordered/inverted chords; support simple order and octave span.
 - [ ] Implement three SEQ views and three ARP views with only the controls in plan.md.
-- [ ] Remove REC builder navigation; enable native recording only in ORIGINAL mode under ARP.
+- [ ] Remove REC builder navigation; enable native REC + keyboard pitch entry only in ORIGINAL mode under ARP. ORIGINAL playback must ignore all chord progression data.
 - [ ] Verify chord/note boundary ordering, source-mode changes, note ownership and STOP cleanup.
 - [ ] Update current-behavior documentation and browser preview after implementation.
 - [ ] Add performance persistence; measure and verify on hardware.

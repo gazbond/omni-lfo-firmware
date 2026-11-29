@@ -55,7 +55,7 @@ Default CHORD mode automatically fills a pattern of N note events by walking the
 
 Changing harmony re-resolves the next generated note; do not restart the ARP clock or emit the whole chord. Retain ARP position and wrap it into the new pool. If chord and note boundaries coincide, update harmony first. Empty/invalid pools are silent. Clamp output to MIDI bounds without creating duplicate pitches.
 
-ORIGINAL mode retains FMini-1's ordinary recorded-pitch sequence and REC behavior under ARP. The silent chord timeline may continue for display, but must not remap or mute recorded pitches in this mode. STOP and panic release generated notes in both modes. Source-mode changes release the old generated voice before continuing on the next scheduled note; switching out of ORIGINAL disarms recording.
+ORIGINAL mode ignores chords entirely: pitches are entered with REC and the keyboard, stored as actual notes, and played back unchanged using FMini-1's native sequence behavior under ARP. Chord degree, key/scale, inversion, borrow, root latch and CHORD/HOLD/REST must not alter these recorded pitches or suppress their triggers. The silent chord timeline may continue for display, but must not remap or mute recorded pitches in this mode. STOP and panic release generated notes in both modes. Source-mode changes release the old generated voice before continuing on the next scheduled note; switching out of ORIGINAL disarms recording.
 
 ## Implementation order
 
