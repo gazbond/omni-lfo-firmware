@@ -1,97 +1,80 @@
-# FM-1 chord + harp firmware plan
+# FM-1 chord-directed note sequencer
 
-Proposed design · 26 November 2026 · based on FMini-1.
+Revised 29 November 2026. This plan supersedes the earlier chord + harp design. It describes the next implementation; the current desktop build still uses the previous design.
 
-## Instrument
+## Core behavior
 
-- **A: chord synth** — FMini-1 poly sound, up to six simultaneous notes.
-- **B: harp synth** — mono voice following the current chord and main instrument sound.
-- Both parts follow the main patch and sound controls, with separate voice ownership and headroom levels. Measure whether one or two oscillators per voice fits the hardware.
+SEQ is a silent chord progression. It never sends note-on events to the synth. Its current chord determines which pitches ARP may play.
 
-## Pages and knobs
+ARP contains the original-style FMini-1 note sequencer, adapted to generate pitches from the current chord. Its note count controls pattern length, rather than requiring individual pitches to be entered. The main instrument supplies the sound. Keep live keyboard and generated-note ownership separate so STOP cannot cut a held keyboard note.
 
-ARP and SEQ open separate pages. Use FMini-1’s orange frames, dark panels, compact controls and preset footer. SELECT moves the cursor; ALGORITHM edits additional controls. Use subpanels for extra settings rather than assigning SELECT a conflicting new navigation role.
+Remove chord level, the sounding poly chord part, and the entire custom LFO/GLISS/BISB harp engine. No offset, depth, waveform, fill-period, boundary velocity or separate harp patch controls. FMini-1's normal synth LFO remains part of the instrument.
 
-| Page | K1 | K2 | K3 | K4 |
-|---|---|---|---|---|
-| SEQ | Chord level (0 = OFF) | Degree | Beats per step | Sequence length |
-| Chord builder (current) | Degree | Chord size | Edit step | PLAY / REST / TIE |
-| ARP / Harp | Sweep offset | Sweep depth | LFO rate | LFO shape |
-| Harmony | Key | Scale | Transpose | Diatonic/chromatic |
+Pending clarification: “number of notes” is provisionally interpreted as ARP pattern length with automatic chord-tone cycling. The alternative is that each pattern step stores a chord-tone number. Resolve this before implementing ARP pitch generation.
 
-Proposed navigation: SEQ opens steps; REC opens the selected step’s builder. In the builder, REC applies the selected action; STORE commits and returns, CANCEL discards. ARP opens harp. Harmony is available through an on-screen entry on SEQ and ARP, selected with SELECT and opened with ALGORITHM. Extra harp settings use the same cursor/edit controls. Verify these assignments against the pinned upstream before implementation.
+## Buttons and navigation
 
-## Chord builder
+- SEQ cycles: chord grid → selected-slot options → progression options → chord grid.
+- ARP cycles: note sequence → note options → playback options → note sequence.
+- Opening either from another page starts at its main view.
+- SELECT moves only within the visible view. On the chord grid it selects active slots only, skipping slots beyond length. ALGORITHM edits the highlighted value.
+- The selected chord slot stays fixed while browsing its options. The sounding playhead remains independent of edit selection.
+- HOME returns to the normal instrument pages; sound and preset controls remain available.
+- PLAY starts/stops the shared transport. Chord and ARP clocks share tempo but can have different loop lengths.
+- REC has no chord-builder or slot-options function. It only performs native note recording when ARP's ORIGINAL sequence mode is selected and an ARP view is open. It is inactive elsewhere, including normal instrument pages; its LED stays off outside this context. Preserve native record/rest/back/clear behavior in ORIGINAL mode.
 
-1. Select a step and latch a root from the keyboard. It stays after key release; global key stays unchanged.
-2. Choose degree I–VII in the shared key/scale, then triad or an extended chord up to six notes.
-3. Choose ADD or REMOVE and press keyboard notes to edit exact pitches. Reject a seventh note visibly.
-4. Show chord name, note names/octaves and highlighted keys on an on-screen keyboard. Show CUSTOM where needed. Physical key lights are optional pending hardware verification.
-5. Audition on A, then STORE. CANCEL restores the previous step. The harp follows the committed edited chord.
+## Three SEQ views
 
-Start with major and natural minor. Choosing a degree generates its scale chord; captured roots outside the scale remain CUSTOM. Added/removed notes are stored as offsets from the chord root so changing key transposes the progression and its edits. Key/scale are visible on both main pages.
+| View | Contents | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|---|
+| 1. Chord grid | Chord names, edit selection, playhead | Degree | Chord size | Beats | Length |
+| 2. Slot options | Only the selected slot's values | Inversion | Borrow | CHORD / HOLD / REST | Root latch |
+| 3. Progression options | Shared harmony and clock | Key | Major / minor | Tempo | Transpose |
 
-## Sequence
+Grid ALGORITHM edits the selected slot's degree. No numbers inside chord slots. Slot options show the edited slot's chord and resolved note names. Root latch arms keyboard capture for that slot; returning it to diatonic resets the captured root. No separate builder page, add/remove workflow, store/cancel mode, or REC shortcut in this version.
 
-- One pattern, length **1–16 steps**, clearly shown as STEP 03/08.
-- Each step stores its chord, duration in beats and PLAY / REST / TIE state.
-- PLAY sounds the chord; REST silences both parts; TIE keeps the preceding harmony without retriggering. A leading tie is silent.
-- Loop after the last active step. Eight four-beat steps = eight bars in 4/4.
-- Shortening preserves hidden steps. Length changes apply immediately. If the playhead is beyond the new length, restart step 1; otherwise preserve its position and timing.
-- Builder edits affect stored steps, not the sounding chord; playback picks them up at the next step entry.
+Per-slot data: degree, chord size (3–6), beats, inversion, borrow, optional captured-root shift, and CHORD/HOLD/REST. Global data: key, major/natural-minor scale, transpose, tempo and progression length (1–16).
 
-## Harp
+Borrow flips the third, preserving root/fifth/extensions. Inversion changes chord-tone order/register before ARP resolves pitches. Keep this audible in ARP rather than reducing the chord to an unordered pitch-class mask.
 
-Expand the active chord’s pitch classes across LOW/HIGH note bounds. Deduplicate octave copies. The LFO moves through this sorted pool:
+Length changes display and apply immediately. If the playhead is outside the new length, start chord slot 1 with a fresh duration on the next audio block; otherwise preserve position and timing. Hidden slots remain stored. Chord edits become active on the next slot entry.
 
-    position = clamp(offset + depth * LFO / 2, 0, 1)
-    noteIndex = round(position * (noteCount - 1))
+CHORD replaces the active harmony. HOLD retains it. REST releases generated notes and suppresses ARP triggers until the next CHORD. Leading HOLD is silent. These states never sound the chord itself.
 
-Offset sets center; depth sets sweep width; rate sets sweep speed. Defaults: 50% offset, 100% depth, triangle waveform. LFO rate is independent of chord duration.
+## Three ARP views
 
-- **CROSS:** pluck on each note boundary crossed, ascending or descending. At zero depth, no repeated plucks.
-- **CLOCK:** pluck the current selection on a regular note clock, allowing repetition.
-- Extra controls: low/high notes, gate, trigger mode, free/synced rate and phase reset.
-- Saw resets jump directly to the destination without a reverse glissando. Empty pools are silent.
-- B stays mono; each pluck replaces its previous voice with a click-safe retrigger.
+| View | Contents | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|---|
+| 1. Note sequence | Native-style sequence grid and playhead | Number of notes | Rate | Gate | Order |
+| 2. Note options | Pitch generation, current chord and resolved notes | Number of notes | UP / DOWN / UP-DOWN | Octave span | — |
+| 3. Playback options | Timing and source mode | Rate | Gate | CHORD / ORIGINAL | — |
 
-## Playback engine
+Duplicate shortcut controls are intentional; avoid adding options just to fill knobs. Use the pinned native sequencer's supported maximum length (currently 64), timing divisions and gate conventions. Show chord-tone positions or resolved pitches on ARP, without presenting them as a second chord progression.
 
-Keep its algorithms in this plan rather than a separate project:
+Default CHORD mode automatically fills a pattern of N note events by walking the ordered chord tones. Preserve the inverted chord's bass and register; octave span extends that ordered list upward, deduplicating exact duplicate pitches. UP-DOWN does not repeat its turning endpoints. No random, LFO or glissando modes initially.
 
-1. Transport advances sample/beat time from internal tempo or MIDI clock.
-2. Chord resolver converts degree + edits into up to six pitches.
-3. At a step boundary, release/retrigger A as required and replace the harp pool.
-4. Advance LFO and schedule crossings or clocked plucks on B using the new chord.
-5. Place note events at their intended sample positions and render audio.
+Changing harmony re-resolves the next generated note; do not restart the ARP clock or emit the whole chord. Retain ARP position and wrap it into the new pool. If chord and note boundaries coincide, update harmony first. Empty/invalid pools are silent. Clamp output to MIDI bounds without creating duplicate pitches.
 
-Use fixed-size note/event storage. Handle multiple crossed boundaries, bound event density, and avoid allocation or flash writes in audio processing. Keep A/B note ownership separate. Stop, panic and clock loss release generated notes and clear queued events. Save the shared patch, key/scale, pattern length, chord edits and harp settings in a versioned performance.
+ORIGINAL mode retains FMini-1's ordinary recorded-pitch sequence and REC behavior under ARP. The silent chord timeline may continue for display, but must not remap or mute recorded pitches in this mode. STOP and panic release generated notes in both modes. Source-mode changes release the old generated voice before continuing on the next scheduled note; switching out of ORIGINAL disarms recording.
 
-## Build order
+## Implementation order
 
-1. Pin upstream and build unchanged; record controls, storage and CPU/RAM baseline.
-2. Prove six-note A plus mono B, choosing oscillator/effects limits from measurements.
-3. Build shared harmony and keyboard chord builder with note/key feedback.
-4. Add chord-step playback and sequence-length control.
-5. Add the chord-following harp and timing rules.
-6. Add save/recall, MIDI synchronization and hardware verification.
+1. Convert the chord timeline to data-only operation. Remove chord level and generated poly chord voices; keep chord resolving, per-slot options, loop behavior and tests.
+2. Replace the custom harp with native sequencer scheduling under ARP. Separate scheduling, chord-tone resolution and note ownership. Confirm the meaning of “number of notes” first.
+3. Implement the three SEQ and three ARP views, visible selections, fixed knob labels per view, and restricted REC behavior. Remove obsolete builder and harp controls.
+4. Verify pattern lengths, inverted/borrowed chords, chord changes at note boundaries, HOLD/REST, immediate shortening, mode changes, native recording, STOP and held-key ownership.
+5. Add versioned performance save/recall and verify device CPU/RAM, timing and flashing separately. Do not assume desktop success proves hardware capacity.
 
-## Done means
+Use fixed-size storage and the audio sample clock, retaining fractional phase. Reuse native behavior where it matches this plan. No allocation or flash writes in audio processing. Do not preserve obsolete controls just because they already exist.
 
-Six chord notes plus mono harp play reliably; notes match the edited harmony; timing and loop length are deterministic; stop leaves no stuck notes; save/reload restores the performance. Verify degree chords, note edits, sequence boundaries, LFO crossings, mono retriggers and resource limits.
+## Acceptance checks
 
-Source: https://github.com/ruppert/fmini-1
-UI reference: https://ruppert.github.io/fmini-1/manual/fm1/
+- SEQ produces no synth note events by itself; only ARP or the live keyboard produces sound.
+- Number of ARP events and available chord tones are separate quantities.
+- Chord edits, inversion and borrow direct ARP pitches without resetting its rhythm.
+- The six views clearly separate slot, progression, note and playback options.
+- REC is inactive outside ORIGINAL mode in an ARP view.
+- Immediate length changes and SELECT's inactive-slot skipping still work.
+- STOP leaves no generated gates and preserves held live keys.
 
-Pinned FMini-1 source and baseline builds are available locally; see ../DEVELOPMENT.md. As of 27 November, the desktop chord sequencer plays per-step 3–6-note diatonic chords on a reserved poly part with independent live-key ownership. PLAY/STOP, timing, REST/TIE, key/scale, tempo and immediate length edits are implemented and tested; see ../desktop/README.md. Internal-clock events quantize to 32-sample blocks while retaining fractional beat phase. The desktop mono harp now runs automatically with PLAY; both generated parts follow the main instrument during playback. Chord slots display resolved names without numbers, and builder degree/size edits are wired. Manual keyboard editing, persistence, MIDI sync, clocked harp repetition and hardware capacity remain pending. Earlier technical detail is preserved in reference/detailed-plan.md; this simplified plan takes precedence where they differ.
-
-## Confirmed Kontakt harp reference
-
-Confirmed reference: Native Instruments Kontakt Library Scripts, section 3.3 Harp Glissando:
-https://www.native-instruments.com/fileadmin/ni_media/downloads/manuals/kontakt/Kontakt_Factory_Library_Scripts_Manual_English_21062021.pdf
-
-The documented script uses two keyboard notes as sweep bounds, interpolated velocity, fill-period timing or adjustable rate, hold, note duration, and glissando/bisbigliando modes. Desktop implements GLISS (default), BISB and retained LFO modes, fill-period or fixed inter-note timing, numeric bounds and interpolated boundary velocities. Keyboard boundary capture and polyphonic glissandi remain pending. Preserve chord-following note pools, main-instrument sound, and automatic transport as project requirements. This is a behavior reference, not imported Kontakt code.
-
-Builder next: root latch, keyboard add/remove (six notes maximum), clear note feedback and audition. Current K1 degree / K2 size / K3 step / K4 mode controls are all wired; manual capture remains pending.
-
-SEQ navigation: SELECT traverses the 16 slots and options; ALGORITHM edits the focused value (degree on a slot). Two focus-dependent knob banks: level/degree/beats/length and level/voicing/harp-mode/tempo. The meaning of the requested “algo” is provisionally harp mode, pending clarification.
+Reference implementation: pinned upstream/fmini-1, revision c39e186699a6478502267210579bda81480e3823. Its native sequence grid supports up to 64 recorded notes; SELECT inserts rests/goes back while recording, and REC toggles recording. Earlier design archived in reference/chord-harp-plan-2026-11-27.md.

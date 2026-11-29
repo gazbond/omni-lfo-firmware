@@ -1,6 +1,8 @@
-# Omni chord + harp for M-VAVE FM-1
+# Omni chord-directed sequencer for M-VAVE FM-1
 
-FMini-1-derived firmware project. Current milestone: a desktop browser build with a working chord sequencer and automatic mono harp, both following the main instrument sound.
+FMini-1-derived firmware project. **Redesign planned 29 November:** silent chord progression under SEQ, native-style chord-directed note sequencing under ARP, and three views per button. See [the revised plan](tasks/plan.md). The implementation described below still reflects the previous design.
+
+ Current milestone: a desktop browser build with a working chord sequencer and automatic mono harp, both following the main instrument sound.
 
 ```sh
 ./tools/run-desktop.sh
