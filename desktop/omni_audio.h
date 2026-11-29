@@ -1,49 +1,60 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Dedicated chord part: never release the live keyboard's same-pitch voice. */
-#include "omni_sequence.h"
-#include "omni_harp.h"
-static void omni_harp_emit(uint8_t on, uint8_t note)
-{
-    if(on) trk_note_on(&trk[2],note,oh_velocity);
-    else trk_note_off(&trk[2],note);
-}
-static void omni_audio_emit(uint8_t on, uint8_t note)
-{
-    if (on) trk_note_on(&trk[1], note, 96);
-    else trk_note_off(&trk[1], note);
-}
+ * Silent harmony + native sequence scheduling, with live-key ownership isolated. */
+#include "omni_notes.h"
+static uint8_t on_active, on_previous_source, on_last_step=255;
+static uint32_t on_triggers;
 static void omni_follow_main_sound(void)
 {
-    uint32_t part,i;
-    for(part=1;part<=2;part++) {
-        track_t *t=&trk[part];
-        for(i=0;i<P_COUNT;i++) t->p[i]=trk[0].p[i];
-        t->p[P_MUTE]=0; t->p[P_VOICE]=part==1 ? V_POLY : V_MONO;
-        t->p[P_AMODE]=t->p[P_AHOLD]=0;
-        t->p[P_LEVEL]=(int16_t)clamp(trk[0].p[P_LEVEL]-(part==1 ? 16 : 8),0,127);
-        if(part==1) t->p[P_LEVEL]=(int16_t)(t->p[P_LEVEL]*os_chord_level/100);
-        t->frel=trk[0].frel; t->mw=trk[0].mw;
-        if(memcmp(fmini_patch[part],fmini_patch[0],FG_SIZE))
-            fmini_set_patch(part,fmini_patch[0]);
-    }
+    track_t *t=&trk[2];
+    for(uint32_t i=0;i<P_COUNT;i++) t->p[i]=trk[0].p[i];
+    t->p[P_MUTE]=0; t->p[P_AMODE]=t->p[P_AHOLD]=0;
+    t->p[P_QUANT]=0; /* ORIGINAL plays literal recorded pitches. */
+    t->p[P_SMODE]=0; t->p[P_SDIV]=on_division; t->p[P_SGATE]=on_gate;
+    t->p[P_SLEN]=on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length;
+    t->p[P_SQNT]=1;
+    t->frel=trk[0].frel; t->mw=trk[0].mw;
+    if(memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE)) fmini_set_patch(2,fmini_patch[0]);
+}
+static void omni_note_start(track_t *t)
+{
+    seq_release(t); trk_all_off(t);
+    t->seq_idx=(uint16_t)seq_before_first(0,t->p[P_SLEN],&t->seq_dir);
+    t->seq_pos=0x7FFFFFFF; t->rskip_n=t->rh_n=t->rat_left=0;
+    t->nd_late=t->nd_early=ND_NONE; t->nd_fired=0; on_last_step=255;
 }
 static void omni_audio_block(uint32_t n, uint32_t panic)
 {
-    uint32_t i;
-    if ((panic&6u) && os_running) os_request = 2;
-    if(os_running || os_request==1) omni_follow_main_sound();
-    if((panic&1u) && os_running && os_request!=2) {
-        /* Main preset/global tuning changed: refresh voices without losing time. */
-        trk_all_off(&trk[1]); trk_all_off(&trk[2]);
-        oh_release(omni_harp_emit); oh_index=128;
-        for(i=0;i<os_note_count;i++) omni_audio_emit(1,os_notes[i]);
+    track_t *t=&trk[2];
+    if((panic&4u) && os_running) os_request=2;
+    uint8_t starting=os_request==1;
+    os_tick(n,FS); /* Resolve harmony before notes on a coincident boundary. */
+    song.g[G_BPM]=os_bpm;
+    if(!os_running) {
+        seq_release(t); trk_all_off(t); on_active=0; return;
     }
-    if (os_request == 1) {
-        trk_all_off(&trk[1]); trk_all_off(&trk[2]);
-        oh_release(omni_harp_emit); oh_on=0;
+    omni_follow_main_sound();
+    if(starting || !on_active) omni_note_start(t);
+    if(on_previous_source!=on_source || (panic&1u)) {
+        seq_release(t); trk_all_off(t); /* Preserve the note clock on source/preset changes. */
     }
-    os_tick(n, FS, omni_audio_emit);
-    oh_tick(n,FS,omni_harp_emit);
-    if (!os_running && !os_note_count) trk_all_off(&trk[1]);
-    if (!os_running) trk_all_off(&trk[2]);
+    on_previous_source=on_source; on_active=1;
+    if(on_source) memcpy(t->step,trk[0].step,sizeof t->step);
+    else {
+        on_pool_update();
+        for(uint32_t i=0;i<NSTEP;i++) {
+            step_t *s=&t->step[i]; memset(s,0,sizeof *s);
+            uint8_t note=on_pitch(i);
+            s->time=note<128 ? ST_NOTE : ST_REST;
+            if(note<128) { s->note[0]=note; s->n=1; s->vel=100; }
+        }
+        if(!on_count) seq_release(t);
+    }
+    if(t->seq_idx>=t->p[P_SLEN] && t->seq_pos<0x7FFFFFFF) {
+        /* A shorter pattern/source wraps at the next note boundary, without a new clock origin. */
+        t->seq_idx=(uint16_t)(t->p[P_SLEN]-1); seq_release(t);
+    }
+    /* Reuse native scheduling and gate semantics. Other native tracks stay stopped. */
+    uint8_t playing=song.playing; song.playing=1;
+    seq_tick(t,n); song.playing=playing;
+    if(on_last_step!=t->seq_idx) { on_last_step=(uint8_t)t->seq_idx; on_triggers++; on_revision++; }
 }

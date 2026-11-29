@@ -1,6 +1,6 @@
 # FM-1 chord-directed note sequencer
 
-Revised 29 November 2026. This plan supersedes the earlier chord + harp design. It describes the next implementation; the current desktop build still uses the previous design.
+Revised 29 November 2026. This plan supersedes the earlier chord + harp design. The desktop implementation now follows this design; hardware packaging/measurements and performance persistence remain pending.
 
 ## Core behavior
 

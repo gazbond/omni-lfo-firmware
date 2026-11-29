@@ -48,174 +48,64 @@ static void dump(const char *dir, int n)
     fclose(f);
 }
 
-int main(int argc, char **argv)
+int main(int argc,char **argv)
 {
-    uint32_t i;
-    const char *out = argc > 1 ? argv[1] : ".";
-    for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
-    panel_init();
-    fb_names_init();
-    fa_init();
-    {
-        char name[32]; os_init();
-        os_steps[0].degree=6; os_steps[0].notes=4;
-        omni_chord_name(0,name); assert(!strcmp(name,"Bm7b5"));
-        os_steps[0].degree=0; os_steps[0].notes=3;
-        omni_open(OMNI_BUILD);
-        omni_turn(0,1); omni_turn(1,1);
-        omni_chord_name(2,name); assert(!strcmp(name,"G7"));
-        omni_turn(7,1); assert(omni_root_armed);
-        omni_keyboard(1u<<7); assert(!omni_root_armed && os_steps[2].root_shift);
-        omni_turn(8,1); assert(!os_steps[2].root_shift);
-        omni_turn(6,1); omni_chord_name(2,name); assert(!strcmp(name,"Gm7"));
-        omni_turn(6,-1); omni_chord_name(2,name); assert(!strcmp(name,"G7"));
-        omni_turn(5,2); assert(os_steps[2].inversion==2);
-        omni_chord_name(2,name); assert(!strcmp(name,"G7"));
-        omni_turn(1,-1); assert(os_steps[2].inversion==2);
-        omni_turn(5,100); assert(os_steps[2].inversion==2);
-        omni_turn(5,-100); assert(os_steps[2].inversion==0);
-        omni_turn(1,1);
-        omni_open(OMNI_HARMONY); omni_turn(0,2);
-        omni_chord_name(2,name); assert(!strcmp(name,"A7"));
-        omni_turn(1,1); omni_chord_name(2,name); assert(!strcmp(name,"Am7"));
-        omni_turn(2,2); omni_chord_name(2,name); assert(!strcmp(name,"Bm7"));
-        for(int key=0;key<12;key++) for(int minor=0;minor<2;minor++)
-            for(int degree=0;degree<7;degree++) for(int size=3;size<=6;size++) {
-                os_key=(uint8_t)key; os_minor=(uint8_t)minor; os_transpose=0;
-                os_steps[0].degree=(uint8_t)degree; os_steps[0].notes=(uint8_t)size;
-                omni_chord_name(0,name);
-                char top[32],bottom[32],combined[64];
-                omni_slot_wrap(name,top,bottom);
-                assert(text_w(&AF_X,top)<=43 && text_w(&AF_X,bottom)<=43);
-                strcpy(combined,top); strcat(combined,bottom);
-                assert(!strcmp(name,combined)); /* No part of a long symbol is lost. */
-            }
-        os_key=os_minor=0; os_transpose=0;
-        omni_harmony[0]=omni_harmony[1]=omni_harmony[2]=0;
-        os_steps[0]=(os_step_t){0,4,3,OS_PLAY,0,0,0};
-        os_steps[2]=(os_step_t){3,4,3,OS_PLAY,0,0,0};
-        omni_open(OMNI_OFF);
-    }
-    TSEL->p[P_AMODE] = 0;
-    fpress(B_ARP);
-    /* The new ARP destination must never enable the old arpeggiator. */
-    assert(!TSEL->p[P_AMODE] && !fa_ar);
-    fpress(B_SEQ);
-    assert(!fa_sq && !fa_sc && !song.playing && !transport_req);
-    assert(omni_cursor==2);
-    fturn(EN_SELECT,1); assert(omni_seq[0]==4);
-    {
-        int degree=os_steps[3].degree;
-        fturn(EN_ALGO,1); assert(os_steps[3].degree==degree+1);
-        assert(omni_seq[0]==4 && omni_cursor==3);
-    }
-    fturn(EN_SELECT,-1); assert(omni_seq[0]==3);
-    fturn(EN_SELECT,5); assert(omni_cursor==7 && omni_seq[0]==8);
-    fturn(EN_SELECT,1); assert(omni_cursor==0 && omni_seq[0]==1);
-    fturn(EN_SELECT,2); assert(omni_cursor==2 && omni_seq[0]==3);
-    fpress(B_SEQ); assert(omni_seq_view==1 && omni_cursor==17);
-    fturn(EN_SELECT,2); assert(omni_cursor==20 && omni_seq[0]==3);
-    {
-        int notes=os_steps[2].notes;
-        fturn(EN_ALGO,1); assert(os_steps[2].notes==notes+1);
-        fturn(EN_ALGO,-1);
-    }
-    fpress(B_SEQ); assert(omni_seq_view==2 && omni_cursor==16);
-    fturn(EN_SELECT,3); assert(omni_cursor==22 && omni_seq[0]==3);
-    fpress(B_SEQ); assert(!omni_seq_view && omni_cursor==2);
-    fturn(EN_K1,-128);
-    assert(os_chord_level==0 && omni_seq[0]==3);
-    fturn(EN_K1,128);
-    assert(os_chord_level==100);
-    fpress(B_PLAY);
-    events_block(32); /* PLAY now schedules a poly chord, not only a screen. */
-    {
-        uint32_t gates = 0;
-        for (i = 0; i < NVOICE; i++) gates += trk[1].v[i].gate != 0;
-        assert(gates == 3);
-        fturn(EN_K1,-128); events_block(32);
-        assert(trk[1].p[P_LEVEL]==0 && trk[2].p[P_LEVEL]>0 && os_note_count==3);
-        fturn(EN_K1,128); events_block(32);
-        assert(trk[1].p[P_LEVEL]>0);
-        assert(trk[2].v[0].gate); /* Mono harp starts automatically with PLAY. */
-        assert(!memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE));
-    }
-    fpress(B_PLAY);
-    events_block(32);
+    const char *out=argc>1 ? argv[1] : ".";
+    for(uint32_t i=0;i<G_COUNT;i++) song.g[i]=GP[i].def;
+    panel_init(); fb_names_init(); fa_init(); os_init();
+    fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_OFF);
+    fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view);
+    fturn(EN_K4,-6); assert(os_length==2);
+    fturn(EN_SELECT,1); assert(omni_slot==1);
+    fturn(EN_SELECT,1); assert(omni_slot==0);
+    fturn(EN_K3,-3); assert(os_steps[0].beats==1);
+    fpress(B_SEQ); assert(omni_view==1);
+    fturn(EN_K1,1); fturn(EN_K2,1);
+    assert(os_steps[0].inversion==1 && os_steps[0].borrow);
+    fturn(EN_K4,1); assert(omni_root_armed);
+    omni_keyboard(1u<<7); assert(!omni_root_armed);
+    fturn(EN_K4,-1); assert(!os_steps[0].root_shift);
+    fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_SEQ && omni_view==1);
+    ui.force=1; fa_draw(); dump(out,101);
+    fpress(B_SEQ); assert(omni_view==2); ui.force=1; fa_draw(); dump(out,102);
+    fpress(B_SEQ); assert(!omni_view); ui.force=1; fa_draw(); dump(out,100);
     fpress(B_PLAY); events_block(32);
-    assert(os_running);
-    {
-        uint8_t patch[FG_SIZE]; memcpy(patch,fmini_patch[0],FG_SIZE);
-        fmini_set_patch(0,FMINI_FACTORY[1]);
-        TSEL->p[P_E0]=57; TSEL->p[P_ATK]=9;
-        panic_req |= 1u; events_block(32);
-        assert(os_running);
-        for(int part=1;part<=2;part++) {
-            assert(!memcmp(fmini_patch[part],fmini_patch[0],FG_SIZE));
-            assert(trk[part].p[P_E0]==57 && trk[part].p[P_ATK]==9);
-        }
-        assert(trk[1].p[P_VOICE]==V_POLY && trk[2].p[P_VOICE]==V_MONO);
-        fmini_set_patch(0,patch);
-    }
-    panic_req |= 2u; events_block(32);
-    assert(!os_running && !os_note_count);
-    fpress(B_REC);
-    assert(!fa_sq_rec && !song.playing && !transport_req);
-#ifdef OMNI_PREVIEW_H
-    assert(omni_page == OMNI_BUILD);
-    {
-        int old=omni_seq[0];
-        fturn(EN_K3,1); assert(omni_seq[0]==old+1);
-        fturn(EN_K4,1); assert(os_steps[omni_seq[0]-1].mode==OS_REST);
-        fturn(EN_K4,-1); assert(os_steps[omni_seq[0]-1].mode==OS_PLAY);
-        fturn(EN_K3,-1); assert(omni_seq[0]==old);
-    }
-    fpress(B_SEQ);
-    assert(omni_page == OMNI_SEQ);
-    fturn(EN_K4, -100);
-    assert(omni_seq[3] == 1 && omni_seq[0] == 1);
-    fturn(EN_K4, 100);
-    assert(omni_seq[3] == 16);
-    {
-        int16_t params[P_COUNT];
-        uint8_t patch[FG_SIZE];
-        memcpy(params, TSEL->p, sizeof params);
-        memcpy(patch, fmini_patch[0], sizeof patch);
-        for (i = 0; i < 4; i++) fturn(EN_K1 + i, 1);
-        assert(!memcmp(params, TSEL->p, sizeof params));
-        assert(!memcmp(patch, fmini_patch[0], sizeof patch));
-    }
-    ui.force = 1; fa_draw(); dump(out, 100);
-    fpress(B_SEQ); fturn(EN_SELECT,2);
-    for(int option=0;option<12;option++) {
-        char label[32]; omni_seq_option(option,label);
-        assert(label[0] && text_w(&AF_X,label)<=94);
-    }
-    ui.force=1; fa_draw(); dump(out,104);
-    fpress(B_SEQ); fpress(B_SEQ);
-    fpress(B_ARP);
-    assert(omni_page == OMNI_HARP);
-    fturn(EN_K1, 1000); assert(omni_harp[0] == 100);
-    fturn(EN_K1, -1000); assert(omni_harp[0] == 0);
-    ui.force = 1; fa_draw(); dump(out, 101);
-    fpress(B_REC); assert(omni_page == OMNI_BUILD);
-    {
-        int slot=omni_seq[0];
-        fpress(B_REC); assert(omni_page==OMNI_SEQ && omni_seq_view==1 && omni_seq[0]==slot);
-        fpress(B_REC); assert(omni_page==OMNI_BUILD && omni_seq[0]==slot);
-    }
-    assert(omni_return == OMNI_SEQ); /* REC returned through slot options. */
-    ui.force = 1; fa_draw(); dump(out, 102);
-    fpress(B_SEQ);
-    fpress(B_SEQ); fpress(B_SEQ); fturn(EN_SELECT,4); fturn(EN_ALGO,1);
-    assert(omni_page == OMNI_HARMONY);
-    ui.force = 1; fa_draw(); dump(out, 103);
-    fpress(B_HOME); assert(omni_page == OMNI_OFF);
-    fpress(B_ARP); fhold(B_ARP);
-    assert(!TSEL->p[P_AHOLD] && !fa_ar && !fa_sq);
-    fpress(B_HOME);
-    fturn(EN_K1, 1); /* Normal FMini-1 sound controls remain reachable. */
-#endif
-    puts("desktop preview panel tests: ok");
+    assert(os_running && os_note_count==3 && trk[2].seq_n==1);
+    for(uint32_t i=0;i<NVOICE;i++) assert(!trk[1].v[i].gate); /* Harmony is silent. */
+    assert(trk[2].seq_notes[0]==51); /* Borrow then inversion. */
+    fpress(B_PLAY); events_block(32); assert(!os_running && !trk[2].seq_n);
+    fpress(B_ARP); assert(omni_page==OMNI_ARP && !omni_view);
+    fpress(B_REC); assert(!fa_sq_rec);
+    fpress(B_ARP); assert(omni_view==1); ui.force=1; fa_draw(); dump(out,104);
+    fpress(B_ARP); assert(omni_view==2);
+    fturn(EN_K3,1); assert(on_source);
+    fpress(B_REC); assert(fa_sq_rec);
+    input_on(&trk[0],60,100); input_off(&trk[0],60);
+    input_on(&trk[0],67,100); input_off(&trk[0],67);
+    assert(fa_sq_cur==2 && trk[0].step[0].note[0]==60 && trk[0].step[1].note[0]==67);
+    fturn(EN_SELECT,1); assert(fa_sq_cur==3 && !trk[0].step[2].n);
+    fturn(EN_SELECT,-1); assert(fa_sq_cur==2);
+    fpress(B_REC); assert(!fa_sq_rec);
+    os_steps[0].mode=OS_REST; os_key=11; os_minor=1; os_transpose=12;
+    fpress(B_PLAY); events_block(32);
+    assert(!os_note_count && trk[2].seq_n==1 && trk[2].seq_notes[0]==60);
+    assert(!memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE));
+    input_on(&trk[0],60,100);
+    fpress(B_PLAY); events_block(32); assert(!trk[2].seq_n && trk[0].v[0].gate);
+    input_off(&trk[0],60);
+    fpress(B_REC); assert(fa_sq_rec);
+    fpress(B_PLAY); events_block(32);
+    trk[2].seq_idx=1; trk[2].seq_pos=1000; on_length=1;
+    fturn(EN_K3,-1); assert(!on_source && !fa_sq_rec);
+    events_block(32); assert(trk[2].seq_pos==1032 && !trk[2].seq_n);
+    fpress(B_PLAY); events_block(32);
+    fturn(EN_K3,1); fpress(B_REC); assert(fa_sq_rec);
+    fpress(B_HOME); assert(!omni_page && !fa_sq_rec);
+    fpress(B_REC); assert(!fa_sq_rec);
+    fpress(B_ARP); fpress(B_ARP); fpress(B_ARP); fturn(EN_K3,1);
+    fhold(B_REC); for(uint32_t i=0;i<NSTEP;i++) assert(!trk[0].step[i].n);
+    ui.force=1; fa_draw(); dump(out,105);
+    fpress(B_ARP); assert(!omni_view); ui.force=1; fa_draw(); dump(out,103);
+    puts("panel: six views, silent chords, native recording/rest/back/clear, source isolation and STOP OK");
     return 0;
 }

@@ -28,17 +28,17 @@ def main():
         shutil.rmtree(STAGE)
     shutil.copytree(UPSTREAM, STAGE, ignore=shutil.ignore_patterns(".git", "build", "docs", "__pycache__"))
     shutil.copytree(UPSTREAM / "build/gen", STAGE / "build/gen")
-    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_harp.h"):
+    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h"):
         shutil.copyfile(ROOT / "desktop" / header, STAGE / "firmware/src" / header)
     seq = STAGE / "firmware/src/seq.c"
     sequence = seq.read_text()
     sequence = sequence.replace("static void events_block(uint32_t n)", '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_audio.h"\n#endif\nstatic void events_block(uint32_t n)', 1)
     sequence = sequence.replace("    if (song.playing)\n        song.tick++;", "    if (song.playing)\n        song.tick++;\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_audio_block(n, pr);\n#endif", 1)
+    sequence = sequence.replace("        seq_tick(&trk[i], seq_n);", "#ifdef OMNI_DESKTOP_PREVIEW\n        if(i!=2) seq_tick(&trk[i],seq_n);\n#else\n        seq_tick(&trk[i],seq_n);\n#endif", 1)
     seq.write_text(sequence)
     web = STAGE / "web/emu/felucca_web.c"
     browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
-    browser += '\nEXPORT uint32_t web_harp_voices(void) { return trk[2].v[0].gate != 0; }\nEXPORT uint32_t web_harp_plucks(void) { return oh_plucks; }\n'
-    browser += '\nEXPORT uint32_t web_sound_matches_main(void) { uint32_t mask=0,p,i; for(p=1;p<=2;p++) { uint32_t same=!memcmp(fmini_patch[p],fmini_patch[0],FG_SIZE); for(i=0;i<7;i++) same &= trk[p].p[P_E0+i]==trk[0].p[P_E0+i]; same &= trk[p].p[P_ATK]==trk[0].p[P_ATK]; if(same) mask |= 1u<<(p-1); } return mask; }\n'
+    browser += '\nEXPORT uint32_t web_note_voices(void) { uint32_t n=0; for(uint32_t i=0;i<NVOICE;i++) n+=trk[2].v[i].gate!=0; return n; }\nEXPORT uint32_t web_note_step(void) { return trk[2].seq_idx; }\nEXPORT uint32_t web_note_pitch(void) { return trk[2].seq_n ? trk[2].seq_notes[0] : 128; }\nEXPORT uint32_t web_recording(void) { return fa_sq_rec; }\nEXPORT uint32_t web_sound_matches_main(void) { return !memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE) && trk[2].p[P_E0]==trk[0].p[P_E0]; }\n'
     web.write_text(browser)
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
@@ -47,10 +47,10 @@ def main():
         "static void fa_scene(void)": '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_preview.h"\n#endif\n\nstatic void fa_scene(void)',
         "        fa_scene();": "        fa_scene();\n#ifdef OMNI_DESKTOP_PREVIEW\n        if (omni_page) omni_preview_draw();\n#endif",
         "    fa_buttons(pressed);": "#ifdef OMNI_DESKTOP_PREVIEW\n    if (omni_preview_input(pressed)) return;\n#endif\n    fa_buttons(pressed);",
-        "    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_ARP], omni_page == OMNI_HARP);\n    led_put(nl, panel.btn[B_SEQ], omni_page == OMNI_SEQ || omni_page == OMNI_BUILD);\n#else\n    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);",
+        "    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_ARP], omni_page == OMNI_ARP);\n    led_put(nl, panel.btn[B_SEQ], omni_page == OMNI_SEQ);\n#else\n    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);",
         "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);": "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);\n#endif",
         "    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_PLAY], os_running);\n#else\n    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);\n#endif",
-        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= oh_plucks * 31u ^ oh_note;\n#endif",
+        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= on_revision * 31u ^ on_source;\n#endif",
     }
     for before, after in edits.items():
         if text.count(before) != 1:
@@ -61,8 +61,8 @@ def main():
     tests.mkdir(exist_ok=True)
     run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "desktop/tests/sequence_test.c", "-o", str(tests/"sequence"), cwd=ROOT)
     run(str(tests/"sequence"))
-    run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "desktop/tests/harp_test.c", "-o", str(tests/"harp"), cwd=ROOT)
-    run(str(tests/"harp"))
+    run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "desktop/tests/notes_test.c", "-o", str(tests/"notes"), cwd=ROOT)
+    run(str(tests/"notes"))
     run("cc", "-O1", "-w", "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"),
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"),
         str(ROOT/"desktop/tests/preview_test.c"), "-lm", "-o", str(tests/"panel"))
@@ -74,7 +74,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord + harp.</strong> SEQ opens chord steps; PLAY starts/stops both the progression and its automatic mono harp. Both parts follow the main instrument sound. ARP opens live sweep controls; SELECT/ALGORITHM reach GLISS/BISB/LFO mode, fill timing, pluck rate and velocities. K1 chord level (OFF at zero), K2 degree, K3 beats, K4 length on SEQ; K1 offset, K2 depth, K3 rate, K4 shape on ARP. SEQ cycles grid / slot options / global options. SELECT stays within that view; ALGORITHM edits the selection. Grid knobs: level/degree/beats/length; slot knobs: degree/voicing/inversion/borrow; global knobs: level/length/harp mode/tempo. REC opens the builder: K1 degree, K2 size, K3 step, K4 PLAY/REST/TIE; manual keyboard note editing and save/recall are still pending.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT moves within each view; ALGORITHM edits the selection. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
     page.write_text(html)
     run("node", str(ROOT / "desktop/tests/smoke.mjs"))
     print("Desktop preview ready:", OUT)
