@@ -46,12 +46,12 @@ CHORD replaces the active harmony. HOLD retains it. REST releases generated note
 | View | Contents | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|---|
 | 1. Note sequence | Native-style sequence grid and playhead | Number of notes | Rate | Gate | Order |
-| 2. Note options | Pitch generation, current chord and resolved notes | Number of notes | UP / DOWN / UP-DOWN | Octave span | — |
+| 2. Note options | Pitch generation, current chord and resolved notes | Number of notes | UP / DOWN / UP-DOWN | LOW note | HIGH note |
 | 3. Playback options | Timing and source mode | Rate | Gate | CHORD / ORIGINAL | — |
 
 Duplicate shortcut controls are intentional; avoid adding options just to fill knobs. Use the pinned native sequencer's supported maximum length (currently 64), timing divisions and gate conventions. Show chord-tone positions or resolved pitches on ARP, without presenting them as a second chord progression.
 
-Default CHORD mode automatically fills a pattern of N note events by walking the ordered chord tones. Preserve the inverted chord's bass and register; octave span extends that ordered list upward, deduplicating exact duplicate pitches. UP-DOWN does not repeat its turning endpoints. No random, LFO or glissando modes initially.
+Default CHORD mode automatically fills a pattern of N note events by walking the ordered chord tones. Preserve the inverted chord's bass and register; LOW/HIGH inclusive note limits (default C3–C5) bound a deduplicated pool of chord tones across octaves. Inversion sets its starting position when available; pitches wrap inside the range. UP-DOWN does not repeat its turning endpoints. No random, LFO or glissando modes initially.
 
 Changing harmony re-resolves the next generated note; do not restart the ARP clock or emit the whole chord. Retain ARP position and wrap it into the new pool. If chord and note boundaries coincide, update harmony first. Empty/invalid pools are silent. Clamp output to MIDI bounds without creating duplicate pitches.
 

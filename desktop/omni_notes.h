@@ -3,23 +3,20 @@
 #ifndef OMNI_NOTES_H
 #define OMNI_NOTES_H
 #include "omni_sequence.h"
-static uint8_t on_source, on_length=16, on_division=2, on_gate=64, on_order, on_octaves=1;
-static uint8_t on_pool[24], on_count;
+static uint8_t on_source, on_length=16, on_division=2, on_gate=64, on_order, on_low=48, on_high=72;
+static uint8_t on_pool[128], on_count, on_first;
 static uint32_t on_revision;
 static void on_pool_update(void)
 {
-    uint8_t used[128]={0};
-    on_count=0;
-    for(uint32_t octave=0;octave<on_octaves;octave++)
-        for(uint32_t i=0;i<os_note_count;i++) {
-            uint32_t note=os_notes[i]+12*octave;
-            if(note<128 && !used[note]) { used[note]=1; on_pool[on_count++]=(uint8_t)note; }
-        }
-    /* Ordered absolute pitches preserve the inversion's bass/register. */
-    for(uint32_t i=1;i<on_count;i++) {
-        uint8_t value=on_pool[i]; uint32_t j=i;
-        while(j && on_pool[j-1]>value) { on_pool[j]=on_pool[j-1]; j--; }
-        on_pool[j]=value;
+    uint16_t mask=0;
+    on_count=0; on_first=0;
+    for(uint32_t i=0;i<os_note_count;i++) mask|=(uint16_t)(1u<<(os_notes[i]%12));
+    for(uint32_t note=on_low;note<=on_high && note<128;note++)
+        if(mask&(1u<<(note%12))) on_pool[on_count++]=(uint8_t)note;
+    /* Preserve the inversion's bass as the starting position when it fits. */
+    if(os_note_count) {
+        for(uint32_t i=0;i<on_count;i++) if(on_pool[i]%12==os_notes[0]%12) { on_first=(uint8_t)i; break; }
+        for(uint32_t i=0;i<on_count;i++) if(on_pool[i]==os_notes[0]) { on_first=(uint8_t)i; break; }
     }
 }
 static uint8_t on_pitch(uint32_t event)
@@ -31,6 +28,6 @@ static uint8_t on_pitch(uint32_t event)
         index=event%(2*(on_count-1));
         if(index>=on_count) index=2*(on_count-1)-index;
     }
-    return on_pool[index];
+    return on_pool[(index+on_first)%on_count];
 }
 #endif

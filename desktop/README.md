@@ -27,12 +27,12 @@ Length changes display and apply immediately. If the playhead is outside the new
 | ARP view | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | Note sequence | Note count, 1–64 | Rate | Gate | Order |
-| Note options | Note count | Order | Octave span, 1–4 | — |
+| Note options | Note count | Order | LOW note | HIGH note |
 | Playback options | Rate | Gate | CHORD / ORIGINAL | — |
 
-In **CHORD** mode, a five-event pattern over C major is C–E–G–C–E, then repeats from its first event. UP, DOWN and UP-DOWN walk the ordered chord tones; UP-DOWN avoids duplicate turning endpoints. Octave span extends the pool upward, deduplicating exact pitches and excluding notes beyond MIDI bounds. Harmony updates affect the next scheduled note without restarting the ARP clock. A chord boundary is processed before a coincident note boundary.
+In **CHORD** mode, a five-event pattern over C major is C–E–G–C–E, then repeats from its first event. UP, DOWN and UP-DOWN walk the ordered chord tones; UP-DOWN avoids duplicate turning endpoints. LOW/HIGH are inclusive MIDI note limits (default C3–C5). The active chord pitch classes fill that range without duplicates. Inversion sets the starting position at its resolved bass when available, otherwise at a matching bass pitch class or the lowest available tone. Notes wrap within the range. An empty pool is silent. Harmony updates affect the next scheduled note without restarting the ARP clock. A chord boundary is processed before a coincident note boundary.
 
-In **ORIGINAL** mode, recorded pitches play literally, independent of chord key, borrow, inversion, HOLD or REST. CHORD-mode order/octave controls are inactive and labelled accordingly. The recorded sequence and generated pattern keep separate lengths; switching sources preserves their data. Mode changes release the old generated voice and retain note-clock position; the next note uses the new source.
+In **ORIGINAL** mode, recorded pitches play literally, independent of chord key, borrow, inversion, HOLD or REST. CHORD-mode order/range controls are inactive and labelled accordingly. The recorded sequence and generated pattern keep separate lengths; switching sources preserves their data. Mode changes release the old generated voice and retain note-clock position; the next note uses the new source.
 
 ## REC in ORIGINAL mode
 
@@ -57,8 +57,10 @@ node desktop/tests/smoke.mjs
 
 The pinned upstream checkout is unchanged. `build.py` copies it into `.tools/desktop-source/`, installs our headers and integrates them into the staged source. `omni_sequence.h` holds silent harmony and sample-clock progression; `omni_notes.h` resolves note pools; `omni_audio.h` feeds those pitches or native recorded steps to FMini-1's `seq_tick`; `omni_preview.h` owns the six views and restricted REC input. A separate internal track renders generated notes while the main track handles live keys and recorded-step storage. The old generated chord track remains unused.
 
-Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, octave/order rules, six-view navigation, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
+Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, note-limit/order rules, six-view navigation, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
 
 Generated settings and original takes are session-only; normal upstream flash storage is not a performance save format. The browser uses its own preview storage key. Chord boundaries quantize to 32-sample blocks while retaining fractional beat phase; ARP uses native sequencer timing. Hardware build/resource measurements, external MIDI clock integration and versioned performance save/recall remain pending. No device was flashed.
 
 GPL-3.0-only. FMini-1 v2.6.7 and upstream attribution remain visible.
+
+LOW cannot be raised above HIGH; HIGH cannot be lowered below LOW. Both limits support MIDI 0–127 and display note names/octaves. ORIGINAL recording and playback ignore these limits.

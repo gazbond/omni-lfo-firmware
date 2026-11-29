@@ -48,6 +48,8 @@ static void omni_audio_block(uint32_t n, uint32_t panic)
             if(note<128) { s->note[0]=note; s->n=1; s->vel=100; }
         }
         if(!on_count) seq_release(t);
+        else for(uint32_t i=0;i<t->seq_n;i++)
+            if(t->seq_notes[i]<on_low || t->seq_notes[i]>on_high) { seq_release(t); break; }
     }
     if(t->seq_idx>=t->p[P_SLEN] && t->seq_pos<0x7FFFFFFF) {
         /* A shorter pattern/source wraps at the next note boundary, without a new clock origin. */

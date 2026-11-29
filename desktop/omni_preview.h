@@ -51,7 +51,7 @@ static void omni_slot_wrap(const char *name, char *top, char *bottom)
 static uint8_t omni_count(void)
 {
     if(omni_page==OMNI_SEQ) return !omni_view ? os_length : 4;
-    return !omni_view ? (on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length) : 3;
+    return !omni_view ? (on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length) : omni_view==1 ? 4 : 3;
 }
 static void omni_disarm(void) { fa_sq_rec=fa_rec_down=fa_rec_done=0; omni_root_armed=0; }
 static void omni_open(uint8_t page)
@@ -113,7 +113,8 @@ static void omni_edit(uint32_t field,int32_t delta)
         } else if(omni_view==1) {
             if(field==0) { uint8_t view=omni_view; omni_view=0; omni_edit(0,delta); omni_view=view; }
             if(field==1 && !on_source) on_order=(uint8_t)clamp(on_order+delta,0,2);
-            if(field==2 && !on_source) on_octaves=(uint8_t)clamp(on_octaves+delta,1,4);
+            if(field==2 && !on_source) on_low=(uint8_t)clamp(on_low+delta,0,on_high);
+            if(field==3 && !on_source) on_high=(uint8_t)clamp(on_high+delta,on_low,127);
         } else {
             if(field==0) omni_rate_turn(delta);
             if(field==1) on_gate=(uint8_t)clamp(on_gate+delta,1,127);
@@ -208,7 +209,10 @@ static void omni_value(uint32_t field,char *b)
         if((!omni_view && field==1)||(omni_view==2 && field==0)) str_cpy(b,OMNI_RATE[on_division],8);
         if((!omni_view && field==2)||(omni_view==2 && field==1)) { fmt_int(b,on_gate*100/128); str_cpy(b+str_len(b),"%",2); }
         if((!omni_view && field==3)||(omni_view==1 && field==1)) str_cpy(b,on_source ? "REC PITCH" : OMNI_ORDER[on_order],16);
-        if(omni_view==1 && field==2) { if(on_source) str_cpy(b,"-",2); else fmt_int(b,on_octaves); }
+        if(omni_view==1 && field>=2) {
+            if(on_source) str_cpy(b,"-",2);
+            else { uint8_t note=field==2 ? on_low : on_high; str_cpy(b,OMNI_KEY[note%12],4); fmt_int(b+str_len(b),note/12-1); }
+        }
         if(omni_view==2 && field==2) str_cpy(b,on_source ? "ORIGINAL" : "CHORD",16);
     }
 }
@@ -217,7 +221,7 @@ static void omni_preview_draw(void)
     static const char *const seq_titles[]={"CHORD SEQUENCE","SLOT OPTIONS","PROGRESSION"};
     static const char *const arp_titles[]={"NOTE SEQUENCE","NOTE OPTIONS","PLAYBACK OPTIONS"};
     static const char *const seq_labels[3][4]={{"DEGREE","SIZE","BEATS","LENGTH"},{"INVERT","BORROW","MODE","ROOT"},{"KEY","SCALE","TEMPO","TRANS"}};
-    static const char *const arp_labels[3][4]={{"NOTES","RATE","GATE","ORDER"},{"NOTES","ORDER","OCTAVES",""},{"RATE","GATE","SOURCE",""}};
+    static const char *const arp_labels[3][4]={{"NOTES","RATE","GATE","ORDER"},{"NOTES","ORDER","LOW","HIGH"},{"RATE","GATE","SOURCE",""}};
     const uint16_t bg=FA_RGB(0x1B,0x19,0x17);
     char b[64]; fa_frame(omni_page==OMNI_SEQ ? seq_titles[omni_view] : arp_titles[omni_view]);
     str_cpy(b,os_running ? "PLAY / " : "STOP / ",12); fmt_int(b+str_len(b),os_bpm); str_cpy(b+str_len(b)," BPM",5);

@@ -81,6 +81,8 @@ int main(int argc,char **argv)
     assert(os_running && os_note_count==3 && trk[2].seq_n==1);
     for(uint32_t i=0;i<NVOICE;i++) assert(!trk[1].v[i].gate); /* Harmony is silent. */
     assert(trk[2].seq_notes[0]==51); /* Borrow then inversion. */
+    on_low=60; events_block(32); assert(!trk[2].seq_n); /* Tightening limits releases excluded notes. */
+    on_low=48;
     fpress(B_PLAY); events_block(32); assert(!os_running && !trk[2].seq_n);
     fpress(B_ARP); assert(omni_page==OMNI_ARP && !omni_view);
     fpress(B_REC); assert(!fa_sq_rec);
@@ -94,7 +96,13 @@ int main(int argc,char **argv)
         }
         assert(on_division==15); fturn(EN_K2,-11); assert(on_division==2);
     }
-    fpress(B_ARP); assert(omni_view==1); ui.force=1; fa_draw(); dump(out,104);
+    fpress(B_ARP); assert(omni_view==1);
+    fturn(EN_K3,127); assert(on_low==on_high);
+    fturn(EN_K4,-127); assert(on_high==on_low);
+    fturn(EN_K3,-127); assert(on_low==0);
+    fturn(EN_K4,127); assert(on_high==127);
+    on_low=48; on_high=72;
+    ui.force=1; fa_draw(); dump(out,104);
     fpress(B_ARP); assert(omni_view==2);
     fturn(EN_K3,1); assert(on_source);
     fpress(B_REC); assert(fa_sq_rec);
@@ -104,6 +112,7 @@ int main(int argc,char **argv)
     fturn(EN_SELECT,1); assert(fa_sq_cur==3 && !trk[0].step[2].n);
     fturn(EN_SELECT,-1); assert(fa_sq_cur==2);
     fpress(B_REC); assert(!fa_sq_rec);
+    on_low=on_high=1; /* ORIGINAL ignores note limits too. */
     os_steps[0].mode=OS_REST; os_key=11; os_minor=1; os_transpose=12;
     fpress(B_PLAY); events_block(32);
     assert(!os_note_count && trk[2].seq_n==1 && trk[2].seq_notes[0]==60);
