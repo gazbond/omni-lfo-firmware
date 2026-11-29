@@ -45,7 +45,7 @@ def main():
     seq.write_text(sequence)
     web = STAGE / "web/emu/felucca_web.c"
     browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
-    browser += '\nEXPORT uint32_t web_note_voices(void) { uint32_t n=0; for(uint32_t i=0;i<NVOICE;i++) n+=trk[2].v[i].gate!=0; return n; }\nEXPORT uint32_t web_note_step(void) { return trk[2].seq_idx; }\nEXPORT uint32_t web_note_pitch(void) { return trk[2].seq_n ? trk[2].seq_notes[0] : 128; }\nEXPORT uint32_t web_recording(void) { return fa_sq_rec; }\nEXPORT uint32_t web_sound_matches_main(void) { return !memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE) && trk[2].p[P_E0]==trk[0].p[P_E0]; }\n'
+    browser += '\nEXPORT uint32_t web_note_voices(void) { uint32_t n=0; for(uint32_t i=0;i<NVOICE;i++) n+=trk[2].v[i].gate!=0; return n; }\nEXPORT uint32_t web_note_step(void) { return trk[2].seq_idx; }\nEXPORT uint32_t web_note_pitch(void) { return trk[2].seq_n ? trk[2].seq_notes[0] : 128; }\nEXPORT uint32_t web_preview_page(void) { return omni_page; }\nEXPORT uint32_t web_recording(void) { return fa_sq_rec; }\nEXPORT uint32_t web_sound_matches_main(void) { return !memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE) && trk[2].p[P_E0]==trk[0].p[P_E0]; }\n'
     web.write_text(browser)
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
@@ -78,12 +78,58 @@ def main():
         return
     env = dict(os.environ, EMU_OPT="-O2 -DOMNI_DESKTOP_PREVIEW=1", OUT=str(OUT))
     run("sh", "web/emu/build_wasi.sh", cwd=STAGE, env=env)
+    worklet = OUT / "worklet.js"
+    script = worklet.read_text()
+    before = "          ex.web_nor_erase();"
+    after = """          if (m.state) {
+            const bytes = new Uint8Array(m.state.memory);
+            const missing = bytes.byteLength - ex.memory.buffer.byteLength;
+            if (missing > 0) ex.memory.grow(Math.ceil(missing / 65536));
+            new Uint8Array(ex.memory.buffer).set(bytes);
+            this.queue = m.state.queue;
+            this.nextOk = m.state.nextOk;
+          } else {
+          ex.web_nor_erase();"""
+    script = script.replace(before, after, 1).replace("          this.ex = ex;", "          }\n          this.ex = ex;", 1)
+    script = script.replace("    async onMessage(m) {", """    snapshot() {
+      return { memory: this.ex.memory.buffer.slice(0), queue: this.queue.map(m => ({...m})), nextOk: this.nextOk };
+    }
+
+    async onMessage(m) {""", 1)
+    worklet.write_text(script)
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
     html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT moves within each view; ALGORITHM edits the selection. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
+    html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
+    html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
+    html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)
+    html = html.replace("await loadNode(n, wasm, { warned: false });", "await loadNode(n, wasm, { warned: false }, state);", 1)
+    html = html.replace("  const timer = setInterval(() => {", "  const pump = () => {", 1)
+    html = html.replace("  }, 8);\n  silent = { timer, node: n };", "  };\n  let timer = setInterval(pump, 8);\n  silent = { timer, node: n };\n  let waking = false;", 1)
+    html = html.replace("  const wake = async () => {", "  const wake = async () => {\n    if (waking) return;\n    waking = true;", 1)
+    html = html.replace('    if (ac.state !== "running") return;', '    if (ac.state !== "running") { waking = false; return; }', 1)
+    html = html.replace("    node = null;\n    await startWorklet(ac, wasm);", """    const pending = [];
+    const state = core.snapshot();
+    node = { port: { postMessage: m => pending.push(m) } };
+    try {
+      await startWorklet(ac, wasm, state);
+      for (const m of pending) node.port.postMessage(m);
+    } catch (err) {
+      node = n;
+      for (const m of pending) core.onMessage(m);
+      last = performance.now();
+      timer = setInterval(pump, 8);
+      silent = { timer, node: n };
+      for (const t of ["pointerdown", "keydown", "touchstart"]) addEventListener(t, wake, true);
+      console.warn("Audio activation failed; instrument state retained.", err);
+      waking = false;
+      return;
+    }
+    waking = false;""", 1)
     page.write_text(html)
     run("node", str(ROOT / "desktop/tests/smoke.mjs"))
+    run("node", str(ROOT / "desktop/tests/handoff.mjs"))
     print("Desktop preview ready:", OUT)
 
 

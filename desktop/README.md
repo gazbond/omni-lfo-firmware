@@ -66,3 +66,5 @@ GPL-3.0-only. FMini-1 v2.6.7 and upstream attribution remain visible.
 LOW cannot be raised above HIGH; HIGH cannot be lowered below LOW. Both limits support MIDI 0–127 and display note names/octaves. ORIGINAL recording and playback ignore these limits.
 
 On ARP, SELECT focuses visible controls (NOTES/RATE/GATE/ORDER on the main view), never individual pattern slots. ALGORITHM edits the focused control; the grid shows playback and recording position only. During ORIGINAL recording, SELECT retains native rest/back behavior.
+
+The first audio-enabling click transfers the running silent core into the AudioWorklet, including its memory, queued inputs and input debounce time. It does not boot the instrument again, so the first SEQ/ARP press survives and the splash is not repeated. `desktop/tests/handoff.mjs` checks state/clock/transport preservation and the first SEQ press using the generated worklet.
