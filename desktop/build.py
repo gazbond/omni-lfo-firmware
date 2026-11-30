@@ -50,6 +50,7 @@ def main():
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
     edits = {
+        '        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION), 220, &AF_S, FMINI_VERSION, FA_CR, 0);': '        /* Replace the baked-in credit with a smaller shared credit. */\n        cv_rect(24, 66, 192, 23, FA_RGB(0, 0, 0));\n        fa_ctext(120, 71, &AF_S, "by Ruppert & P3dals", FA_CR);\n        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION), 220, &AF_S, FMINI_VERSION, FA_CR, 0);',
         "    (void)fm1_input_note_edges();": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_keyboard(fm1_input_note_edges());\n#else\n    (void)fm1_input_note_edges();\n#endif",
         "static void fa_scene(void)": '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_preview.h"\n#endif\n\nstatic void fa_scene(void)',
         "        fa_scene();": "        fa_scene();\n#ifdef OMNI_DESKTOP_PREVIEW\n        if (omni_page) omni_preview_draw();\n#endif",
