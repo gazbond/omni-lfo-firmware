@@ -1,3 +1,9 @@
+# Project requires fmini-1 repos
+`upstream/fmini-1`
+hooks fmini-1 build process 
+`desktop/` for running in browser 
+
+
 # Omni chord-directed sequencer for M-VAVE FM-1
 
 FMini-1-derived firmware project. The current desktop build runs a **silent chord progression under SEQ** and a **native FMini-1 note sequencer under ARP**.
