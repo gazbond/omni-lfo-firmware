@@ -32,7 +32,7 @@ Example: Cmaj7 → Am7 → Fmaj7 → G7, one bar each. A sustains each chord; B 
 
 Exact knob/button assignments depend on the upstream UI audit. Use existing page navigation with compact subpages rather than adding hardware assumptions.
 
-Updated control proposal: dedicated SEQ button opens chord steps; dedicated ARP button opens harp. These are separate square display pages. SEQ main bank: K1 step, K2 root, K3 chord type, K4 duration. ARP main bank: K1 sweep offset, K2 depth, K3 LFO rate, K4 waveform. SELECT navigates additional parameter banks: SEQ inversion/velocity/step mode/pattern length; ARP low note/high note/gate/trigger mode. This navigation assignment is proposed firmware behavior. See `../output/imagegen/fm1-separate-pages-knob-mapping-v2.png`.
+Updated control proposal: dedicated SEQ button opens chord steps; dedicated ARP button opens harp. These are separate square display pages. SEQ main bank: K1 step, K2 root, K3 chord type, K4 duration. ARP main bank: K1 sweep offset, K2 depth, K3 LFO rate, K4 waveform. SELECT navigates additional parameter banks: SEQ inversion/velocity/step mode/pattern length; ARP low note/high note/gate/trigger mode. This navigation assignment is proposed firmware behavior. The old concept image was removed; see [current firmware screenshots](../../docs/screenshots/README.md) for the implemented interface.
 
 | Page | Main controls | Display feedback |
 |---|---|---|
