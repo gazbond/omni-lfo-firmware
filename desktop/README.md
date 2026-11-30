@@ -8,6 +8,8 @@ zsh tools/run-desktop.sh
 
 Open http://127.0.0.1:8790/ and click to enable audio. Allow the initial splash to finish, then open SEQ or ARP. HOME opens the normal sound pages. PLAY starts/stops the chord timeline and note sequence together; changing pages does not stop playback.
 
+[Current firmware screenshots](screenshots/README.md) cover all six views, slot transition choices and loop settings.
+
 ## Controls
 
 Each button cycles its own three views. Opening from another page starts at view 1. SELECT chooses the edit slot in all three SEQ views, wrapping through active slots. K1–K4 edit their displayed SEQ options; ALGORITHM edits ROOT on Slot Options and K1’s option on the other SEQ views. On ARP, SELECT focuses a control and ALGORITHM edits it. Knobs do not move selection.

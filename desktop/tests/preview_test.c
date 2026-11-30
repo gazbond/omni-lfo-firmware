@@ -80,6 +80,7 @@ int main(int argc,char **argv)
     fturn(EN_K1,1); fturn(EN_K2,1);
     assert(os_steps[0].inversion==1 && os_steps[0].borrow);
     fturn(EN_ALGO,1); assert(omni_root_armed);
+    ui.force=1; fa_draw(); dump(out,109);
     omni_keyboard(1u<<7); assert(!omni_root_armed);
     fturn(EN_ALGO,-1); assert(!os_steps[0].root_shift);
     fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_SEQ && omni_view==1);
@@ -221,11 +222,13 @@ int main(int argc,char **argv)
     omni_open(OMNI_SEQ);
     fpress(B_SEQ); assert(omni_view==1);
     fturn(EN_K4,1); assert(os_steps[omni_slot].arp==OS_ARP_RESET && os_steps[1].arp==OS_ARP_ADAPT);
+    ui.force=1; fa_draw(); dump(out,108);
     fturn(EN_K4,1); assert(os_steps[omni_slot].arp==OS_ARP_CONTINUE);
     ui.force=1; fa_draw(); dump(out,106);
     fpress(B_SEQ); assert(omni_view==2); fpress(B_SEQ); assert(omni_view==0);
     omni_open(OMNI_ARP); fpress(B_ARP); fpress(B_ARP);
     fturn(EN_K4,-1); assert(!on_loop_continue);
+    ui.force=1; fa_draw(); dump(out,110);
     fturn(EN_SELECT,3); assert(omni_cursor==3);
     fturn(EN_ALGO,1); assert(on_loop_continue);
     ui.force=1; fa_draw(); dump(out,107);
