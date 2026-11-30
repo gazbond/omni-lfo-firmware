@@ -96,6 +96,7 @@ static void omni_rate_turn(int32_t delta)
 static void omni_edit(uint32_t field,int32_t delta)
 {
     delta=clamp(delta,-128,128);
+    omni_store_dirty=1;
     os_step_t *s=&os_steps[omni_slot];
     if(omni_page==OMNI_SEQ) {
         if(!omni_view) {
@@ -152,7 +153,7 @@ static void omni_keyboard(uint32_t edges)
         int32_t pitch=kb_map(&trk[0],k);
         if(pitch>=0 && pitch<=127 && os_resolve(&base,notes)) {
             candidate.root_shift=(int16_t)(pitch-notes[0]);
-            if(os_resolve(&candidate,notes)) os_steps[omni_slot]=candidate;
+            if(os_resolve(&candidate,notes)) { os_steps[omni_slot]=candidate; omni_store_dirty=1; }
         }
         omni_root_armed=0; ui.force=1; break;
     }
@@ -172,13 +173,14 @@ static int omni_preview_input(uint32_t pressed)
         else { omni_view=(omni_view+1)%3; omni_cursor=0; }
         ui.force=1; return 1;
     }
+    if(fa_sq_rec) omni_store_dirty=1;
     /* Native recording helper/state machine, available only here in ORIGINAL. */
     if(omni_page==OMNI_ARP && on_source) {
         uint8_t down=(fm1_in.buttons>>panel.btn[B_REC])&1u;
         if((pressed>>panel.btn[B_REC])&1u) { fa_rec_down=1; fa_rec_done=0; fa_rec_t0=fm1_ms; }
         if(fa_rec_down) {
             if(!down) { fa_rec_down=0; if(!fa_rec_done) { fa_sq_rec=!fa_sq_rec; if(fa_sq_rec) { fa_sq_cur=0; fa_sq_fresh=1; } } ui.force=1; }
-            else if(!fa_rec_done && fm1_ms-fa_rec_t0>=700u) { fa_rec_done=1; fa_seq_clear(); ui.force=1; }
+            else if(!fa_rec_done && fm1_ms-fa_rec_t0>=700u) { fa_rec_done=1; fa_seq_clear(); omni_store_dirty=1; ui.force=1; }
         }
     }
     if((pressed>>panel.btn[B_REC])&1u) return 1; /* Inactive outside ORIGINAL ARP. */
@@ -250,6 +252,7 @@ static void omni_preview_draw(void)
     const uint16_t bg=FA_RGB(0x1B,0x19,0x17);
     char b[64]; fa_frame(omni_page==OMNI_SEQ ? seq_titles[omni_view] : arp_titles[omni_view]);
     str_cpy(b,os_running ? "PLAY / " : "STOP / ",12); fmt_int(b+str_len(b),os_bpm); str_cpy(b+str_len(b)," BPM",5);
+    str_cpy(b+str_len(b),omni_store_error ? " / SAVE ERROR" : omni_store_dirty ? " / UNSAVED" : " / SAVED",16);
     fa_ctext(120,53,&AF_X,b,FA_OR);
     if(omni_page==OMNI_SEQ) {
         if(!omni_view) {

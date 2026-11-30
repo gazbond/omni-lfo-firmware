@@ -63,7 +63,7 @@ int main(int argc,char **argv)
     }
     fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_OFF);
     fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view);
-    fturn(EN_K4,-6); assert(os_length==2);
+    fturn(EN_K4,-6); assert(os_length==2 && omni_store_dirty);
     fturn(EN_SELECT,1); assert(omni_slot==1);
     ui.force=1; fa_draw();
     assert(host_screen[84u*240u+74u]==swap16(FA_CR)); /* Selected slot has a solid cream fill. */

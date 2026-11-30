@@ -28,8 +28,19 @@ def main():
         shutil.rmtree(STAGE)
     shutil.copytree(UPSTREAM, STAGE, ignore=shutil.ignore_patterns(".git", "build", "docs", "__pycache__"))
     shutil.copytree(UPSTREAM / "build/gen", STAGE / "build/gen")
-    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h"):
+    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h", "omni_store.h"):
         shutil.copyfile(ROOT / "desktop" / header, STAGE / "firmware/src" / header)
+    storage = STAGE / "firmware/src/storage.c"
+    text = storage.read_text()
+    text = text.replace("OBJ_PRESET_LAST = OBJ_PRESET0 + 12u, OBJ_COUNT", "OBJ_PRESET_LAST = OBJ_PRESET0 + 12u, OBJ_OMNI, OBJ_COUNT")
+    text = text.replace("OBJ_COUNT == 10u + 13u", "OBJ_COUNT == 10u + 14u")
+    anchor = "    if (obj >= OBJ_PRESET0 && obj <= OBJ_PRESET_LAST)"
+    # Dedicated spare A/B sectors; native object ids and existing sectors stay put.
+    pos = text.index(anchor)
+    text = text[:pos] + "    if (obj == OBJ_OMNI) return 0xB1000u + copy * ST_SECTOR;\n" + text[pos:]
+    pos = text.index("    if (obj == OBJ_SETTINGS)", text.index("static void st_owner_check(void) {}"))
+    text = text[:pos] + "    if (obj == OBJ_OMNI) return 0xBA000u + copy * ST_SECTOR;\n" + text[pos:]
+    storage.write_text(text)
     fx = STAGE / "firmware/src/fx.c"
     source = fx.read_text()
     anchor = "    uint32_t quarter = beat_samples();"
@@ -51,20 +62,23 @@ def main():
     web = STAGE / "web/emu/felucca_web.c"
     browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
     browser += '\nEXPORT uint32_t web_note_voices(void) { uint32_t n=0; for(uint32_t i=0;i<NVOICE;i++) n+=trk[2].v[i].gate!=0; return n; }\nEXPORT uint32_t web_note_step(void) { return trk[2].seq_idx; }\nEXPORT uint32_t web_note_pitch(void) { return trk[2].seq_n ? trk[2].seq_notes[0] : 128; }\nEXPORT uint32_t web_preview_page(void) { return omni_page; }\nEXPORT uint32_t web_recording(void) { return fa_sq_rec; }\nEXPORT uint32_t web_sound_matches_main(void) { return !memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE) && trk[2].p[P_E0]==trk[0].p[P_E0]; }\n'
+    browser += '\nEXPORT uint32_t web_performance_hash(void) { omni_store_encode(omni_store_buf); return omni_store_hash(omni_store_buf); }\nEXPORT uint32_t web_performance_dirty(void) { return omni_store_dirty; }\nEXPORT uint32_t web_performance_error(void) { return omni_store_error; }\n'
     web.write_text(browser)
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
     edits = {
         '        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION), 220, &AF_S, FMINI_VERSION, FA_CR, 0);': '        /* Replace the baked-in credit with a smaller shared credit. */\n        cv_rect(24, 66, 192, 23, FA_RGB(0, 0, 0));\n        fa_ctext(120, 71, &AF_S, "by Ruppert & P3dals", FA_CR);\n        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION), 220, &AF_S, FMINI_VERSION, FA_CR, 0);',
         "    (void)fm1_input_note_edges();": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_keyboard(fm1_input_note_edges());\n#else\n    (void)fm1_input_note_edges();\n#endif",
-        "static void fa_scene(void)": '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_preview.h"\n#endif\n\nstatic void fa_scene(void)',
+        "static void fa_scene(void)": '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_store.h"\n#include "omni_preview.h"\n#endif\n\nstatic void fa_scene(void)',
         "        fa_scene();": "        fa_scene();\n#ifdef OMNI_DESKTOP_PREVIEW\n        if (omni_page) omni_preview_draw();\n#endif",
         "    fa_buttons(pressed);": "#ifdef OMNI_DESKTOP_PREVIEW\n    if (omni_preview_input(pressed)) return;\n#endif\n    fa_buttons(pressed);",
         "    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_ARP], omni_page == OMNI_ARP);\n    led_put(nl, panel.btn[B_SEQ], omni_page == OMNI_SEQ);\n#else\n    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);",
         "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);": "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);\n#endif",
         "    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_PLAY], os_running);\n#else\n    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);\n#endif",
         "    c = fm1_in.notes | fa_sound_keys();": "    c = fm1_in.notes | fa_sound_keys();\n#ifdef OMNI_DESKTOP_PREVIEW\n    c |= omni_sound_keys();\n#endif",
-        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= on_revision * 31u ^ on_source;\n#endif",
+        "    uint32_t pressed = fm1_input_edges(0), k;": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_store_poll();\n#endif\n    uint32_t pressed = fm1_input_edges(0), k;",
+        "    fa_primed = 1;": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_store_boot();\n#endif\n    fa_primed = 1;",
+        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= on_revision * 31u ^ on_source;\n    sig ^= (uint32_t)omni_store_dirty << 29 ^ (uint32_t)omni_store_error << 30;\n#endif",
     }
     for before, after in edits.items():
         if text.count(before) != 1:
@@ -108,6 +122,9 @@ def main():
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"),
         str(ROOT/"desktop/tests/preview_test.c"), "-lm", "-o", str(tests/"panel"))
     run(str(tests/"panel"), str(tests))
+    run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "-I"+str(STAGE/"firmware/src"),
+        "desktop/tests/store_test.c", "-o", str(tests/"store"), cwd=ROOT)
+    run(str(tests/"store"))
     if "--test-only" in sys.argv:
         return
     if hardware:
@@ -145,7 +162,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
     html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
     html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
     html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)
@@ -175,6 +192,7 @@ def main():
     page.write_text(html)
     run("node", str(ROOT / "desktop/tests/smoke.mjs"))
     run("node", str(ROOT / "desktop/tests/handoff.mjs"))
+    run("node", str(ROOT / "desktop/tests/persistence.mjs"))
     print("Desktop preview ready:", OUT)
 
 
