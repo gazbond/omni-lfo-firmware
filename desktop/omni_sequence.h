@@ -5,7 +5,8 @@
 #define OMNI_SEQUENCE_H
 #include <stdint.h>
 enum { OS_PLAY, OS_REST, OS_TIE };
-typedef struct { uint8_t degree, beats, notes, mode, inversion, borrow; int16_t root_shift; } os_step_t;
+enum { OS_ARP_ADAPT, OS_ARP_RESET, OS_ARP_CONTINUE };
+typedef struct { uint8_t degree, beats, notes, mode, inversion, borrow; int16_t root_shift; uint8_t arp; } os_step_t;
 static os_step_t os_steps[16];
 static uint8_t os_ready, os_length_requested = 8, os_length = 8;
 static uint8_t os_key, os_minor;
@@ -16,7 +17,7 @@ static uint8_t os_running, os_playhead, os_notes[6], os_note_count;
 static uint8_t os_step_beats;
 static uint16_t os_step_bpm;
 static uint64_t os_phase;
-static uint32_t os_revision;
+static uint32_t os_revision, os_entry;
 
 static inline void os_set_length(uint8_t length)
 {
@@ -29,7 +30,7 @@ static void os_init(void)
     static const uint8_t degrees[4] = {0, 5, 3, 4};
     uint32_t i;
     if (os_ready) return;
-    for (i = 0; i < 16; i++) os_steps[i] = (os_step_t){degrees[i % 4], 4, 3, OS_PLAY,0,0,0};
+    for (i = 0; i < 16; i++) os_steps[i] = (os_step_t){degrees[i % 4], 4, 3, OS_PLAY,0,0,0,OS_ARP_ADAPT};
     os_ready = 1;
 }
 
@@ -62,7 +63,7 @@ static void os_enter(void)
     os_step_beats=s->beats ? s->beats : 1;
     os_step_bpm=os_bpm<30 ? 30 : os_bpm>300 ? 300 : os_bpm;
     if(s->mode!=OS_TIE) os_note_count=s->mode==OS_PLAY ? os_resolve(s,os_notes) : 0;
-    os_revision++;
+    os_revision++; os_entry++;
 }
 
 /* Called BEFORE rendering n samples. Boundaries quantize to one 32-sample block,

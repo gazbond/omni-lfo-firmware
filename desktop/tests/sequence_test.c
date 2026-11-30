@@ -7,7 +7,7 @@ static void advance(uint32_t samples) { while(samples) { uint32_t n=samples<32 ?
 int main(void)
 {
     uint8_t notes[6];
-    os_step_t chord={0,1,3,OS_PLAY,0,0,0};
+    os_step_t chord={0,1,3,OS_PLAY,0,0,0,OS_ARP_ADAPT};
     const uint8_t major[]={48,52,55},minor[]={48,51,55},inverted[]={51,55,60};
     assert(os_resolve(&chord,notes)==3 && !memcmp(notes,major,3));
     chord.borrow=1; assert(os_resolve(&chord,notes)==3 && !memcmp(notes,minor,3));
@@ -29,7 +29,7 @@ int main(void)
     advance(22080); assert(os_playhead==2 && !os_note_count);
     os_steps[0].mode=OS_TIE; os_request=1; os_tick(0,44100); assert(!os_note_count);
     os_bpm=137; os_set_length(16);
-    for(int i=0;i<16;i++) os_steps[i]=(os_step_t){0,1,3,OS_PLAY,0,0,0};
+    for(int i=0;i<16;i++) os_steps[i]=(os_step_t){0,1,3,OS_PLAY,0,0,0,OS_ARP_ADAPT};
     os_request=1; advance(44100*60); os_tick(0,44100);
     assert(os_playhead==137%16 && !os_phase);
     puts("silent harmony: resolver, borrow/inversion, length, HOLD/REST and sample clock OK");

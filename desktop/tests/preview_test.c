@@ -79,9 +79,9 @@ int main(int argc,char **argv)
     fturn(EN_SELECT,1); assert(omni_slot==0 && omni_cursor==0);
     fturn(EN_K1,1); fturn(EN_K2,1);
     assert(os_steps[0].inversion==1 && os_steps[0].borrow);
-    fturn(EN_K4,1); assert(omni_root_armed);
+    fturn(EN_ALGO,1); assert(omni_root_armed);
     omni_keyboard(1u<<7); assert(!omni_root_armed);
-    fturn(EN_K4,-1); assert(!os_steps[0].root_shift);
+    fturn(EN_ALGO,-1); assert(!os_steps[0].root_shift);
     fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_SEQ && omni_view==1);
     ui.force=1; fa_draw(); dump(out,101);
     fpress(B_SEQ); assert(omni_view==2);
@@ -103,6 +103,10 @@ int main(int argc,char **argv)
     uint32_t builds=on_pattern_builds;
     events_block(32);
     assert(on_pattern_builds==builds); /* Unchanged harmony must not rebuild 64 steps each block. */
+    /* Generated notes light the keyboard, fold octaves when needed, and clear at gate off. */
+    uint32_t arp_keys=omni_sound_keys(); assert(arp_keys);
+    for(uint32_t k=0;k<27;k++) if(arp_keys&(1u<<k)) assert(kb_map(&trk[0],k)%12==51%12);
+    seq_release(&trk[2]); trk_all_off(&trk[2]); assert(!omni_sound_keys());
     on_low=60; events_block(32); assert(!trk[2].seq_n); /* Tightening limits releases excluded notes. */
     on_low=48;
     fpress(B_PLAY); events_block(32); assert(!os_running && !trk[2].seq_n);
@@ -162,6 +166,69 @@ int main(int argc,char **argv)
     fhold(B_REC); for(uint32_t i=0;i<NSTEP;i++) assert(!trk[0].step[i].n);
     ui.force=1; fa_draw(); dump(out,105);
     fpress(B_ARP); assert(!omni_view); ui.force=1; fa_draw(); dump(out,103);
-    puts("panel: six views, silent chords, native recording/rest/back/clear, source isolation and STOP OK");
+    /* Loop reset/continue walks a three-tone pool across five-event patterns. */
+    on_source=0; on_length=5; on_order=0; on_low=48; on_high=55;
+    os_key=os_minor=0; os_transpose=0; os_set_length(1);
+    os_steps[0]=(os_step_t){0,16,3,OS_PLAY,0,0,0,OS_ARP_ADAPT};
+    for(int continuing=0;continuing<2;continuing++) {
+        on_loop_continue=continuing; os_request=1; events_block(32);
+        const uint8_t reset[]={48,52,55,48,52,48,52};
+        const uint8_t carry[]={48,52,55,48,52,55,48};
+        for(int j=0;j<7;j++) {
+            assert(trk[2].seq_notes[0]==(continuing ? carry[j] : reset[j]));
+            uint32_t before=on_triggers;
+            while(on_triggers==before) events_block(32);
+        }
+    }
+    /* A slot entry is distinct from an edit revision, even with one slot. */
+    for(int mode=0;mode<3;mode++) {
+        os_request=1; events_block(32);
+        on_low=48; on_high=72;
+        for(int j=0;j<2;j++) { uint32_t before=on_triggers; while(on_triggers==before) events_block(32); }
+        os_steps[0].arp=mode;
+        trk[2].seq_idx=3; trk[2].seq_pos=1000;
+        os_steps[0].degree=4; os_enter(); events_block(32);
+        if(mode==OS_ARP_RESET) assert(trk[2].seq_idx==0 && trk[2].seq_notes[0]==55);
+        else {
+            assert(trk[2].seq_idx==3 && trk[2].seq_pos==1032);
+            uint32_t before=on_triggers;
+            while(on_triggers==before) events_block(32);
+            assert(trk[2].seq_notes[0]%12==(mode==OS_ARP_CONTINUE ? 0 : 7));
+        }
+        os_steps[0].degree=0;
+    }
+    /* HOLD retains CONTINUE's captured pitches; REST mutes without losing them. */
+    os_steps[0].arp=OS_ARP_ADAPT; os_steps[0].degree=0;
+    os_request=1; events_block(32);
+    os_steps[0].arp=OS_ARP_CONTINUE; os_steps[0].degree=4; os_enter(); events_block(32);
+    os_steps[0].mode=OS_TIE; os_enter(); events_block(32);
+    assert(on_pool[0]==48);
+    os_steps[0].mode=OS_REST; os_enter(); events_block(32); assert(!trk[2].seq_n);
+    os_steps[0].mode=OS_PLAY; os_enter(); events_block(32); assert(on_pool[0]==48);
+    /* Single-event patterns still advance the walk when LOOP is CONTINUE. */
+    on_length=1; on_loop_continue=1; on_low=48; on_high=55;
+    os_steps[0].degree=0; os_request=1; events_block(32);
+    for(int j=0;j<4;j++) {
+        assert((trk[2].seq_notes[0]==(uint8_t[]){48,52,55,48}[j]));
+        uint32_t before=on_triggers; while(on_triggers==before) events_block(32);
+    }
+    on_source=1; os_steps[0].arp=OS_ARP_RESET;
+    trk[2].seq_idx=1; trk[2].seq_pos=1000; os_enter(); events_block(32);
+    assert(trk[2].seq_pos==1032); /* ORIGINAL ignores chord reset. */
+    on_source=0;
+    os_request=2; events_block(32);
+    os_steps[0].arp=OS_ARP_ADAPT;
+    omni_open(OMNI_SEQ);
+    fpress(B_SEQ); assert(omni_view==1);
+    fturn(EN_K4,1); assert(os_steps[omni_slot].arp==OS_ARP_RESET && os_steps[1].arp==OS_ARP_ADAPT);
+    fturn(EN_K4,1); assert(os_steps[omni_slot].arp==OS_ARP_CONTINUE);
+    ui.force=1; fa_draw(); dump(out,106);
+    fpress(B_SEQ); assert(omni_view==2); fpress(B_SEQ); assert(omni_view==0);
+    omni_open(OMNI_ARP); fpress(B_ARP); fpress(B_ARP);
+    fturn(EN_K4,-1); assert(!on_loop_continue);
+    fturn(EN_SELECT,3); assert(omni_cursor==3);
+    fturn(EN_ALGO,1); assert(on_loop_continue);
+    ui.force=1; fa_draw(); dump(out,107);
+    puts("panel: six views, arp loop/chord behavior, silent chords, native recording/rest/back/clear, source isolation and STOP OK");
     return 0;
 }

@@ -4,7 +4,7 @@
 #include "omni_notes.h"
 int main(void)
 {
-    os_init(); os_steps[0]=(os_step_t){0,1,3,OS_PLAY,0,0,0};
+    os_init(); os_steps[0]=(os_step_t){0,1,3,OS_PLAY,0,0,0,OS_ARP_ADAPT};
     os_request=1; os_tick(0,44100);
     on_low=48; on_high=55;
     on_length=5; on_pool_update();

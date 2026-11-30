@@ -10,17 +10,17 @@ Open http://127.0.0.1:8790/ and click to enable audio. Allow the initial splash 
 
 ## Controls
 
-Each button cycles its own three views. Opening from another page starts at view 1. SELECT chooses the edit slot in all three SEQ views, wrapping through active slots. K1–K4 edit their displayed SEQ options; ALGORITHM edits K1’s option. On ARP, SELECT focuses a control and ALGORITHM edits it. Knobs do not move selection.
+Each button cycles its own three views. Opening from another page starts at view 1. SELECT chooses the edit slot in all three SEQ views, wrapping through active slots. K1–K4 edit their displayed SEQ options; ALGORITHM edits ROOT on Slot Options and K1’s option on the other SEQ views. On ARP, SELECT focuses a control and ALGORITHM edits it. Knobs do not move selection.
 
 | SEQ view | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | Chord grid | Degree | Size, 3–6 notes | Beats | Length, 1–16 slots |
-| Slot options | Inversion | Borrow | CHORD / REST / HOLD | Root latch/reset |
+| Slot options | Inversion | Borrow | CHORD / REST / HOLD | ARP: ADAPT / RESET / CONTINUE |
 | Progression | Key | Major / natural minor | Tempo | Transpose |
 
-Across all SEQ views, SELECT chooses the chord slot to edit. The selected slot has a solid cream fill with dark text and an EDIT SLOT number below the controls. Slot Options and Progression retain a compact EDIT SLOT current / length footer. Orange indicates playback; when playback and selection coincide, the cream slot has an orange border. The grid selects active slots only. Each slot stores its own degree, size, beats, inversion, borrow, mode and root shift. Chord names have no slot numbers. Inversion moves the lowest pitch above the highest in whole octaves. Borrow flips the third while retaining fifth/extensions. The note sequence uses these resolved pitches, preserving inversion register.
+Across all SEQ views, SELECT chooses the chord slot to edit. The selected slot has a solid cream fill with dark text and an EDIT SLOT number below the controls. Slot Options and Progression retain a compact EDIT SLOT current / length footer. Orange indicates playback; when playback and selection coincide, the cream slot has an orange border. The grid selects active slots only. Each slot stores its own degree, size, beats, inversion, borrow, mode and root shift and ARP chord-change behavior. Chord names have no slot numbers. Inversion moves the lowest pitch above the highest in whole octaves. Borrow flips the third while retaining fifth/extensions. The note sequence uses these resolved pitches, preserving inversion register.
 
-On slot options, turn K4 or select ROOT and turn ALGORITHM right to arm root capture; play a key. Turning left restores the diatonic root. Notes still audition the main instrument. Key/transpose changes also move latched roots.
+On slot options, turn ALGORITHM right to arm root capture; play a key. Turning left restores the diatonic root. Notes still audition the main instrument. Key/transpose changes also move latched roots.
 
 Length changes display and apply immediately. If the playhead is outside the new length, the next audio block restarts slot 1 with a fresh duration; otherwise timing is retained. Hidden slots remain stored. Slot edits become active on the next entry. HOLD retains harmony; REST silences CHORD-mode notes; leading HOLD is silent. Chords themselves never produce synth note events.
 
@@ -28,11 +28,13 @@ Length changes display and apply immediately. If the playhead is outside the new
 |---|---|---|---|---|
 | Note sequence | Note count, 1–64 | Rate | Gate | Order |
 | Note options | Note count | Order | LOW note | HIGH note |
-| Playback options | Rate | Gate | CHORD / ORIGINAL | — |
+| Playback options | Rate | Gate | CHORD / ORIGINAL | LOOP: RESET / CONTINUE |
 
-In **CHORD** mode, a five-event pattern over C major is C–E–G–C–E, then repeats from its first event. UP, DOWN and UP-DOWN walk the ordered chord tones; UP-DOWN avoids duplicate turning endpoints. LOW/HIGH are inclusive MIDI note limits (default C3–C5). The active chord pitch classes fill that range without duplicates. Inversion sets the starting position at its resolved bass when available, otherwise at a matching bass pitch class or the lowest available tone. Notes wrap within the range. An empty pool is silent. Harmony updates affect the next scheduled note without restarting the ARP clock. A chord boundary is processed before a coincident note boundary.
+In **CHORD** mode, a five-event pattern over C major with LOW/HIGH set to C3–G3 is C–E–G–C–E, then repeats from its first event with LOOP set to RESET (the default). LOOP CONTINUE carries the pitch walk across pattern wraps: C–E–G–C–E, then G–C–E–G–C. UP, DOWN and UP-DOWN walk the ordered chord tones; UP-DOWN avoids duplicate turning endpoints. LOW/HIGH are inclusive MIDI note limits (default C3–C5). The active chord pitch classes fill that range without duplicates. Inversion sets the starting position at its resolved bass when available, otherwise at a matching bass pitch class or the lowest available tone. Notes wrap within the range. An empty pool is silent. Each chord slot has an ARP setting in SEQ’s Slot Options view: **ADAPT** (default) keeps the note-clock position and maps subsequent notes to the new chord/key; **RESET** immediately restarts at the first event on slot entry, using the new harmony; **CONTINUE** keeps the clock position and previously captured chord pitches. This also applies when a one-slot chord timeline loops. HOLD keeps the captured harmony and never resets; REST silences CHORD playback while retaining captured pitches for a subsequent CONTINUE slot. Starting transport always captures the starting harmony and resets the note sequence. Slot edits take effect on entry. A chord boundary is processed before a coincident note boundary.
 
-In **ORIGINAL** mode, recorded pitches play literally, independent of chord key, borrow, inversion, HOLD or REST. CHORD-mode order/range controls are inactive and labelled accordingly. The recorded sequence and generated pattern keep separate lengths; switching sources preserves their data. Mode changes release the old generated voice and retain note-clock position; the next note uses the new source.
+ADAPT is the default and applies when entering that slot, using the next scheduled note; selecting it does not immediately retrigger a note. With the default 16 sixteenth-notes and four-beat chords, chord changes coincide with pattern wraps, so ADAPT and RESET can sound the same. To hear the difference, use five quarter-note events and one-beat chord slots: on C → G, ADAPT plays B3 as event 2, RESET starts G3 as event 1, and CONTINUE plays the old C chord’s E3 as event 2 (LOW/HIGH C3–C5). ORIGINAL mode plays recorded pitches literally and ignores the slot setting.
+
+In **ORIGINAL** mode, recorded pitches play literally, independent of chord key, borrow, inversion, HOLD, REST or the slot’s ARP setting. CHORD-mode order/range/loop controls are inactive and labelled accordingly. The recorded sequence and generated pattern keep separate lengths; switching sources preserves their data. Mode changes release the old generated voice and retain note-clock position; the next note uses the new source.
 
 ## REC in ORIGINAL mode
 
@@ -43,6 +45,8 @@ REC is active only while an ARP view is open and SOURCE is ORIGINAL:
 - Tap REC again to finish; recording also ends automatically at 64 slots.
 - Hold REC for 700 ms to clear, using the native clear behavior.
 - Leaving ARP or changing source disarms recording. REC elsewhere has no action.
+
+The generated arp lights the keyboard LEDs while its notes are gated, in CHORD and ORIGINAL modes. In-range pitches light their exact key; pitches outside the current keyboard range light one octave-equivalent key. Gate-off and STOP clear the generated highlights, preserving held/live-note lights.
 
 Native gate fractions and rhythmic divisions are retained. Every straight rate now has an adjacent T (triplet) option: 1/32, 1/16, 1/8, 1/4, 1/2, 1/1, 2BAR and 4BAR. Triplets last two-thirds of the corresponding straight interval; the native scheduler supports the four additional divisions through the staging integration. Main patch, envelopes, filters, effects and modulation feed the generated part. That part owns its voices independently of the live keyboard; STOP cannot cut a same-pitch live key.
 
@@ -57,7 +61,7 @@ node desktop/tests/smoke.mjs
 
 The pinned upstream checkout is unchanged. `build.py` copies it into `.tools/desktop-source/`, installs our headers and integrates them into the staged source. `omni_sequence.h` holds silent harmony and sample-clock progression; `omni_notes.h` resolves note pools; `omni_audio.h` feeds those pitches or native recorded steps to FMini-1's `seq_tick`; `omni_preview.h` owns the six views and restricted REC input. A separate internal track renders generated notes while the main track handles live keys and recorded-step storage. The old generated chord track remains unused.
 
-Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, note-limit/order rules, six-view navigation, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
+Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, note-limit/order rules, six-view navigation and ARP loop/reset/continue/adapt behavior, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
 
 Generated settings and original takes are session-only; normal upstream flash storage is not a performance save format. The browser uses its own preview storage key. Chord boundaries quantize to 32-sample blocks while retaining fractional beat phase; ARP uses native sequencer timing. An FM-1 hardware package is available through `python desktop/build.py --hardware`; build checks and installation instructions are in [DEVELOPMENT.md](../DEVELOPMENT.md#hardware-build-and-installation). Physical performance measurements, external MIDI clock integration and versioned performance save/recall remain pending.
 

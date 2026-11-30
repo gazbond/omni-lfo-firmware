@@ -9,6 +9,7 @@ static const char *const OMNI_DEG[]={"I","ii","iii","IV","V","vi","vii"};
 static const char *const OMNI_KEY[]={"C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"};
 static const char *const OMNI_SIZE[]={"TRIAD","7TH","9TH","11TH"};
 static const char *const OMNI_CHORD_MODE[]={"CHORD","REST","HOLD"};
+static const char *const OMNI_ARP_CHANGE[]={"ADAPT","RESET","CONTINUE"};
 static const char *const OMNI_ORDER[]={"UP","DOWN","UP-DOWN"};
 static const char *const OMNI_RATE[]={"1/4","1/8","1/16","1/32","1/8T","1/16T","1/2","1/1","2BAR","4BAR","1/2T","1/4T","1/32T","1/1T","2BART","4BART"};
 static void omni_chord_name(uint32_t index, char *b)
@@ -48,10 +49,27 @@ static void omni_slot_wrap(const char *name, char *top, char *bottom)
     str_cpy(top,name,split+1); str_cpy(bottom,name+split,32);
 }
 
+/* Add the generated track to the same keyboard LEDs used for live notes.
+ * Prefer the exact visible pitch, otherwise show one octave-equivalent key. */
+static uint32_t omni_sound_keys(void)
+{
+    uint32_t mask=0;
+    for(uint32_t i=0;i<NVOICE;i++) if(trk[2].v[i].active && trk[2].v[i].gate) {
+        uint32_t note=trk[2].v[i].note, match=27;
+        for(uint32_t k=0;k<27;k++) {
+            uint32_t pitch=kb_map(&trk[0],k);
+            if(pitch==note) { match=k; break; }
+            if(match==27 && pitch%12==note%12) match=k;
+        }
+        if(match<27) mask|=1u<<match;
+    }
+    return mask;
+}
+
 static uint8_t omni_count(void)
 {
     if(omni_page==OMNI_SEQ) return os_length;
-    return omni_view==2 ? 3 : 4;
+    return 4;
 }
 static void omni_disarm(void) { fa_sq_rec=fa_rec_down=fa_rec_done=0; omni_root_armed=0; }
 static void omni_open(uint8_t page)
@@ -93,7 +111,8 @@ static void omni_edit(uint32_t field,int32_t delta)
             if(field==0) s->inversion=(uint8_t)clamp(s->inversion+delta,0,s->notes-1);
             if(field==1) s->borrow=(uint8_t)clamp(s->borrow+delta,0,1);
             if(field==2) s->mode=(uint8_t)clamp(s->mode+delta,0,2);
-            if(field==3) { omni_root_armed=delta>0; if(delta<0) s->root_shift=0; }
+            if(field==3) s->arp=(uint8_t)clamp(s->arp+delta,0,2);
+            if(field==4) { omni_root_armed=delta>0; if(delta<0) s->root_shift=0; }
         } else {
             if(field==0) os_key=(uint8_t)clamp(os_key+delta,0,11);
             if(field==1) os_minor=(uint8_t)clamp(os_minor+delta,0,1);
@@ -119,6 +138,7 @@ static void omni_edit(uint32_t field,int32_t delta)
             if(field==0) omni_rate_turn(delta);
             if(field==1) on_gate=(uint8_t)clamp(on_gate+delta,1,127);
             if(field==2) omni_source(delta);
+            if(field==3 && !on_source) on_loop_continue=(uint8_t)clamp(on_loop_continue+delta,0,1);
         }
     }
     on_revision++; ui.force=1;
@@ -182,7 +202,7 @@ static int omni_preview_input(uint32_t pressed)
         }
         ui.force=1;
     }
-    if((delta=panel_enc(EN_ALGO))) omni_edit(omni_page==OMNI_SEQ ? 0 : omni_cursor,delta);
+    if((delta=panel_enc(EN_ALGO))) omni_edit(omni_page==OMNI_SEQ ? (omni_view==1 ? 4 : 0) : omni_cursor,delta);
     for(uint32_t k=0;k<4;k++) if((delta=panel_enc(EN_K1+k))) omni_edit(k,delta);
     (void)panel_enc(EN_PRESET);
     return 1;
@@ -200,7 +220,8 @@ static void omni_value(uint32_t field,char *b)
             if(field==0) { if(!s->inversion) str_cpy(b,"ROOT",5); else fmt_int(b,s->inversion); }
             if(field==1) str_cpy(b,s->borrow ? "ON" : "OFF",4);
             if(field==2) str_cpy(b,OMNI_CHORD_MODE[s->mode],16);
-            if(field==3) str_cpy(b,omni_root_armed ? "PLAY KEY" : s->root_shift ? "LATCHED" : "DIATONIC",16);
+            if(field==3) str_cpy(b,OMNI_ARP_CHANGE[s->arp],16);
+            if(field==4) str_cpy(b,omni_root_armed ? "PLAY KEY" : s->root_shift ? "LATCHED" : "DIATONIC",16);
         } else {
             if(field==0) str_cpy(b,OMNI_KEY[os_key],4);
             if(field==1) str_cpy(b,os_minor ? "MINOR" : "MAJOR",8);
@@ -216,6 +237,7 @@ static void omni_value(uint32_t field,char *b)
             if(on_source) str_cpy(b,"-",2);
             else { uint8_t note=field==2 ? on_low : on_high; str_cpy(b,OMNI_KEY[note%12],4); fmt_int(b+str_len(b),note/12-1); }
         }
+        if(omni_view==2 && field==3) str_cpy(b,on_source ? "-" : on_loop_continue ? "CONTINUE" : "RESET",16);
         if(omni_view==2 && field==2) str_cpy(b,on_source ? "ORIGINAL" : "CHORD",16);
     }
 }
@@ -223,8 +245,8 @@ static void omni_preview_draw(void)
 {
     static const char *const seq_titles[]={"CHORD SEQUENCE","SLOT OPTIONS","PROGRESSION"};
     static const char *const arp_titles[]={"NOTE SEQUENCE","NOTE OPTIONS","PLAYBACK OPTIONS"};
-    static const char *const seq_labels[3][4]={{"DEGREE","SIZE","BEATS","LENGTH"},{"INVERT","BORROW","MODE","ROOT"},{"KEY","SCALE","TEMPO","TRANS"}};
-    static const char *const arp_labels[3][4]={{"NOTES","RATE","GATE","ORDER"},{"NOTES","ORDER","LOW","HIGH"},{"RATE","GATE","SOURCE",""}};
+    static const char *const seq_labels[3][4]={{"DEGREE","SIZE","BEATS","LENGTH"},{"INVERT","BORROW","MODE","ARP"},{"KEY","SCALE","TEMPO","TRANS"}};
+    static const char *const arp_labels[3][4]={{"NOTES","RATE","GATE","ORDER"},{"NOTES","ORDER","LOW","HIGH"},{"RATE","GATE","SOURCE","LOOP"}};
     const uint16_t bg=FA_RGB(0x1B,0x19,0x17);
     char b[64]; fa_frame(omni_page==OMNI_SEQ ? seq_titles[omni_view] : arp_titles[omni_view]);
     str_cpy(b,os_running ? "PLAY / " : "STOP / ",12); fmt_int(b+str_len(b),os_bpm); str_cpy(b+str_len(b)," BPM",5);
@@ -275,8 +297,14 @@ static void omni_preview_draw(void)
         omni_value(k,b); fa_ctext(x,168,text_w(&AF_S,b)>51 ? &AF_X : &AF_S,b,FA_CR);
     }
     if(omni_view && omni_page==OMNI_SEQ) {
-        fa_ctext(120,112,&AF_X,"SELECT: EDIT SLOT",FA_OR);
-        fa_ctext(120,128,&AF_X,"K1-K4: EDIT OPTIONS",FA_MU);
+        if(omni_view==1) {
+            static const char *const behavior[]={"ADAPT: FOLLOW CHORD / KEEP STEP","RESET: NEW CHORD / FIRST NOTE","CONTINUE: KEEP PITCHES + STEP"};
+            fa_ctext(120,112,&AF_X,behavior[os_steps[omni_slot].arp],FA_OR);
+        } else fa_ctext(120,112,&AF_X,"SELECT: EDIT SLOT",FA_OR);
+        if(omni_view==1) {
+            omni_value(4,b); char root[40]; str_cpy(root,"ALGO ROOT: ",12); str_cpy(root+str_len(root),b,16);
+            fa_ctext(120,128,&AF_X,root,omni_root_armed ? FA_OR : FA_MU);
+        } else fa_ctext(120,128,&AF_X,"K1-K4: EDIT OPTIONS",FA_MU);
     } else if(omni_view) {
         omni_value(omni_cursor,b); char row[64]; str_cpy(row,labels[omni_cursor],16); str_cpy(row+str_len(row),": ",3); str_cpy(row+str_len(row),b,24);
         fa_ctext(120,112,&AF_X,row,FA_OR);

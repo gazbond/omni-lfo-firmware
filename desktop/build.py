@@ -42,6 +42,11 @@ def main():
     sequence = sequence.replace("static void events_block(uint32_t n)", '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_audio.h"\n#endif\nstatic void events_block(uint32_t n)', 1)
     sequence = sequence.replace("    if (song.playing)\n        song.tick++;", "    if (song.playing)\n        song.tick++;\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_audio_block(n, pr);\n#endif", 1)
     sequence = sequence.replace("        seq_tick(&trk[i], seq_n);", "#ifdef OMNI_DESKTOP_PREVIEW\n        if(i!=2) seq_tick(&trk[i],seq_n);\n#else\n        seq_tick(&trk[i],seq_n);\n#endif", 1)
+    anchor = "static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t top, uint32_t len)"
+    if sequence.count(anchor)!=1:
+        raise SystemExit("Upstream step entry integration point changed")
+    sequence = sequence.replace(anchor, "#ifdef OMNI_DESKTOP_PREVIEW\nstatic void omni_note_enter(track_t *t);\n#endif\n" + anchor)
+    sequence = sequence.replace("    rec_hold(t, t->seq_idx, len);", "    rec_hold(t, t->seq_idx, len);\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_note_enter(t);\n#endif", 1)
     seq.write_text(sequence)
     web = STAGE / "web/emu/felucca_web.c"
     browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
@@ -58,6 +63,7 @@ def main():
         "    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_ARP], omni_page == OMNI_ARP);\n    led_put(nl, panel.btn[B_SEQ], omni_page == OMNI_SEQ);\n#else\n    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);",
         "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);": "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);\n#endif",
         "    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_PLAY], os_running);\n#else\n    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);\n#endif",
+        "    c = fm1_in.notes | fa_sound_keys();": "    c = fm1_in.notes | fa_sound_keys();\n#ifdef OMNI_DESKTOP_PREVIEW\n    c |= omni_sound_keys();\n#endif",
         "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= on_revision * 31u ^ on_source;\n#endif",
     }
     for before, after in edits.items():
@@ -139,7 +145,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. K1-K4 edit their displayed options; ALGORITHM edits K1 on SEQ or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
     html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
     html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
     html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)

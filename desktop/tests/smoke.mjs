@@ -52,6 +52,7 @@ assert.equal(e.web_playing(),1);
 assert.equal(e.web_chord_voices(),0,'chord progression must be silent');
 assert.equal(e.web_note_voices(),1,'only the native note sequence sounds');
 assert.equal(e.web_note_pitch(),48);
+assert(e.web_lit_keys() & (1<<7), 'C3 arp lights the octave-equivalent C4 key');
 assert.equal(e.web_sound_matches_main(),1);
 let peak=0;
 for(let i=0;i<24;i++) {
@@ -64,6 +65,7 @@ assert(peak>0.001,'native ARP must make sound without live keys');
 assert.equal(e.web_chord_step(),1);
 assert.equal(e.web_note_step(),1);
 assert.equal(e.web_note_pitch(),60,'second event resolves against new Am: A-C-E');
+assert(e.web_lit_keys() & (1<<7), 'in-range C4 arp lights its exact key');
 press(6); turn(2,1); // main preset change during transport
 assert.equal(e.web_playing(),1);
 assert.equal(e.web_sound_matches_main(),1);
@@ -96,3 +98,25 @@ const tail=new Float32Array(e.memory.buffer,e.web_out_l(),1024);
 assert(tail.every(Number.isFinite));
 assert(Math.max(...tail.map(Math.abs))<0.001,'STOP must decay to silence');
 console.log('WASM: silent chords, native ARP audio, chord-boundary pitches, ORIGINAL REC independence and STOP OK');
+
+// Exercise real panel edits and automatic timeline boundaries (no manual os_enter).
+for (const [mode, name, expectedPitch, expectedStep] of [
+  [0, 'ADAPT', 59, 1], [1, 'RESET', 55, 0], [2, 'CONTINUE', 52, 1],
+]) {
+  const { instance: { exports: a } } = await WebAssembly.instantiate(wasm, {});
+  a._initialize(); a.web_nor_erase(); a.web_boot();
+  for (let i = 0; i < 180; i++) a.web_render(1024);
+  const press = b => { a.web_buttons(1 << b); a.web_render(1024); a.web_buttons(0); a.web_render(1024); };
+  const turn = (r, n) => { a.web_enc(r, n); a.web_render(1024); };
+  press(9); turn(5, -3); turn(6, -6); // two slots, first chord C for one beat
+  turn(0, 1); turn(3, -1); turn(5, -3); // second chord G for one beat
+  press(9); turn(6, mode); // second slot's ARP policy
+  press(8); turn(4, -4); turn(3, -11); turn(5, 63); // five quarter-note events
+  press(10);
+  assert.equal(a.web_note_pitch(), 48);
+  for (let i = 0; i < 30 && a.web_chord_step() === 0; i++) a.web_render(1024);
+  assert.equal(a.web_chord_step(), 1, `${name}: automatically enters G chord`);
+  assert.equal(a.web_note_pitch(), expectedPitch, `${name}: C to G changes the actual sounding pitch`);
+  assert.equal(a.web_note_step(), expectedStep, `${name}: preserves or resets pattern position`);
+}
+console.log('WASM: C to G mid-pattern: ADAPT B3/step 2, RESET G3/step 1, CONTINUE E3/step 2 OK');
