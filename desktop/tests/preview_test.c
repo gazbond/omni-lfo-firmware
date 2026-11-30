@@ -65,9 +65,18 @@ int main(int argc,char **argv)
     fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view);
     fturn(EN_K4,-6); assert(os_length==2);
     fturn(EN_SELECT,1); assert(omni_slot==1);
+    ui.force=1; fa_draw();
+    assert(host_screen[84u*240u+74u]==swap16(FA_CR)); /* Selected slot has a solid cream fill. */
+    uint8_t first_degree=os_steps[0].degree;
+    fturn(EN_K1,1); assert(os_steps[1].degree==6 && os_steps[0].degree==first_degree);
+    fturn(EN_K1,-1);
     fturn(EN_SELECT,1); assert(omni_slot==0);
     fturn(EN_K3,-3); assert(os_steps[0].beats==1);
     fpress(B_SEQ); assert(omni_view==1);
+    fturn(EN_SELECT,1); assert(omni_slot==1 && omni_cursor==0);
+    fturn(EN_K1,1); assert(os_steps[1].inversion==1 && !os_steps[0].inversion);
+    fturn(EN_K1,-1);
+    fturn(EN_SELECT,1); assert(omni_slot==0 && omni_cursor==0);
     fturn(EN_K1,1); fturn(EN_K2,1);
     assert(os_steps[0].inversion==1 && os_steps[0].borrow);
     fturn(EN_K4,1); assert(omni_root_armed);
@@ -75,12 +84,25 @@ int main(int argc,char **argv)
     fturn(EN_K4,-1); assert(!os_steps[0].root_shift);
     fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_SEQ && omni_view==1);
     ui.force=1; fa_draw(); dump(out,101);
-    fpress(B_SEQ); assert(omni_view==2); ui.force=1; fa_draw(); dump(out,102);
+    fpress(B_SEQ); assert(omni_view==2);
+    fturn(EN_SELECT,-1); assert(omni_slot==1 && omni_cursor==0);
+    fturn(EN_SELECT,-3); assert(omni_slot==0 && omni_cursor==0);
+    ui.force=1; fa_draw(); dump(out,102);
     fpress(B_SEQ); assert(!omni_view); ui.force=1; fa_draw(); dump(out,100);
-    fpress(B_PLAY); events_block(32);
+    fpress(B_PLAY);
+#ifdef OMNI_FIRMWARE
+    assert(transport_busy()); /* A queued start must also block flash writes. */
+#endif
+    events_block(32);
     assert(os_running && os_note_count==3 && trk[2].seq_n==1);
+#ifdef OMNI_FIRMWARE
+    assert(transport_busy()); /* Hardware must defer flash writes during Omni playback. */
+#endif
     for(uint32_t i=0;i<NVOICE;i++) assert(!trk[1].v[i].gate); /* Harmony is silent. */
     assert(trk[2].seq_notes[0]==51); /* Borrow then inversion. */
+    uint32_t builds=on_pattern_builds;
+    events_block(32);
+    assert(on_pattern_builds==builds); /* Unchanged harmony must not rebuild 64 steps each block. */
     on_low=60; events_block(32); assert(!trk[2].seq_n); /* Tightening limits releases excluded notes. */
     on_low=48;
     fpress(B_PLAY); events_block(32); assert(!os_running && !trk[2].seq_n);

@@ -2,7 +2,7 @@
 
 Installed and verified on Apple Silicon macOS, 26 November 2026.
 
-The desktop redesign is available: run `zsh tools/run-desktop.sh` and open http://127.0.0.1:8790/ . SEQ supplies silent chords; ARP runs the native note sequencer, with chord-derived pitches or ORIGINAL REC + keyboard pitches. See [desktop/README.md](desktop/README.md) for the six views and tests. Staging is `.tools/desktop-source/`; output is `build/desktop/`. The upstream checkout remains unchanged. The redesign has not been built or verified for hardware.
+The desktop redesign is available: run `zsh tools/run-desktop.sh` and open http://127.0.0.1:8790/ . SEQ supplies silent chords; ARP runs the native note sequencer, with chord-derived pitches or ORIGINAL REC + keyboard pitches. See [desktop/README.md](desktop/README.md) for the six views and tests. Staging is `.tools/desktop-source/`; browser output is `build/desktop/`, hardware output is `build/hardware/`. The upstream checkout remains unchanged. Hardware build checks and installation are described below.
 
 ## Locations
 
@@ -68,3 +68,21 @@ Emscripten, Rust and a native fm1-emu app were not installed: they are not requi
 - Full regression suite and hardware verification were not run for the initial tooling setup. The 29 November desktop redesign implements silent harmony and native note sequencing in CHORD/ORIGINAL modes; external sync and hardware verification remain pending. See desktop/README.md for current focused tests and browser verification.
 
 Sources: https://github.com/ruppert/fmini-1/blob/main/BUILDING.md and https://github.com/ruppert/fmini-1/blob/main/DEVELOPING.md .
+
+## Hardware build and installation
+
+```sh
+source tools/dev-env.sh
+python desktop/build.py --hardware
+python -m pip install mido python-rtmidi
+python upstream/fmini-1/tools/fm1_install.py --info
+python upstream/fmini-1/tools/fm1_install.py build/hardware/omni-fmini-1-fm1-2.6.7.fwsc --port FM-1
+```
+
+Docker Desktop must be running for the JieLi compiler on macOS. The hardware build enables the same integration as the browser, runs resolver/note/panel tests, checks the native image/loader/RAM/HAL boundaries, and enforces the upstream target DSP cost budgets before copying the package. Hardware panel edits mask the audio interrupt while leaving USB and scanning available; patch publication uses the same mask. Omni transport participates in the native flash-write safety gate. Generated chord patterns rebuild only when harmony or note settings change.
+
+On 30 November 2026, the hardware image was 425648 B; RAM data/BSS was 67928 of 73728 B, and the pool was 351800 of 368640 B. The audio ISR static weighted loop cost was 7389 against the unchanged upstream budget of 9670. This is a compiler regression check, not a hardware CPU timing measurement. Hardware-enabled WASM checks also passed boot, live/generated audio, chord boundaries, ORIGINAL recording and STOP voice ownership. Physical controls, analog sound and worst-case device CPU load still need hands-on verification.
+
+The package includes the smaller “by Ruppert & P3dals” splash credit. It uses the upstream development identity `FM-1_900` and display version v2.6.7. Its SHA-256 is `7e2cf9e5f02406c47120cef879f16ef8ca8ee9dcaf075f2f06a25ebfcb3b3cd8`; it differs from the unmodified upstream package. Keep the USB connection and device power stable throughout installation.
+
+USB installation completed on 30 November 2026: the installer verified the original `FM-1_016`, wrote the Omni package, and confirmed reboot into `FM-1_900`. The source changes for hardware integration are local until committed.

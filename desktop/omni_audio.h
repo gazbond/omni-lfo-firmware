@@ -3,6 +3,23 @@
 #include "omni_notes.h"
 static uint8_t on_active, on_previous_source, on_last_step=255;
 static uint32_t on_triggers;
+static uint32_t on_pattern_revision, on_pattern_builds;
+static uint8_t on_pattern_valid, on_pattern_low, on_pattern_high, on_pattern_order, on_pattern_length;
+/* Chord/range edits are rare. Keep their 64-step rebuild out of the hot block path. */
+static __attribute__((noinline)) void omni_pattern_update(track_t *t)
+{
+    if(on_pattern_valid && on_pattern_revision==os_revision && on_pattern_low==on_low &&
+       on_pattern_high==on_high && on_pattern_order==on_order && on_pattern_length==on_length) return;
+    on_pool_update();
+    for(uint32_t i=0;i<NSTEP;i++) {
+        step_t *s=&t->step[i]; memset(s,0,sizeof *s);
+        uint8_t note=on_pitch(i);
+        s->time=note<128 ? ST_NOTE : ST_REST;
+        if(note<128) { s->note[0]=note; s->n=1; s->vel=100; }
+    }
+    on_pattern_revision=os_revision; on_pattern_low=on_low; on_pattern_high=on_high;
+    on_pattern_order=on_order; on_pattern_length=on_length; on_pattern_valid=1; on_pattern_builds++;
+}
 static void omni_follow_main_sound(void)
 {
     track_t *t=&trk[2];
@@ -38,15 +55,9 @@ static void omni_audio_block(uint32_t n, uint32_t panic)
         seq_release(t); trk_all_off(t); /* Preserve the note clock on source/preset changes. */
     }
     on_previous_source=on_source; on_active=1;
-    if(on_source) memcpy(t->step,trk[0].step,sizeof t->step);
+    if(on_source) { memcpy(t->step,trk[0].step,sizeof t->step); on_pattern_valid=0; }
     else {
-        on_pool_update();
-        for(uint32_t i=0;i<NSTEP;i++) {
-            step_t *s=&t->step[i]; memset(s,0,sizeof *s);
-            uint8_t note=on_pitch(i);
-            s->time=note<128 ? ST_NOTE : ST_REST;
-            if(note<128) { s->note[0]=note; s->n=1; s->vel=100; }
-        }
+        omni_pattern_update(t);
         if(!on_count) seq_release(t);
         else for(uint32_t i=0;i<t->seq_n;i++)
             if(t->seq_notes[i]<on_low || t->seq_notes[i]>on_high) { seq_release(t); break; }

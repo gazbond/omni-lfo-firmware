@@ -50,7 +50,7 @@ static void omni_slot_wrap(const char *name, char *top, char *bottom)
 
 static uint8_t omni_count(void)
 {
-    if(omni_page==OMNI_SEQ) return !omni_view ? os_length : 4;
+    if(omni_page==OMNI_SEQ) return os_length;
     return omni_view==2 ? 3 : 4;
 }
 static void omni_disarm(void) { fa_sq_rec=fa_rec_down=fa_rec_done=0; omni_root_armed=0; }
@@ -172,14 +172,17 @@ static int omni_preview_input(uint32_t pressed)
     int32_t delta=panel_enc(EN_SELECT);
     if(delta) {
         if(omni_page==OMNI_ARP && on_source && fa_sq_rec) fa_seq_rest(delta);
-        else {
+        else if(omni_page==OMNI_SEQ) {
+            int32_t count=os_length;
+            omni_slot=(uint8_t)((omni_slot+delta%count+count)%count);
+            omni_cursor=0; omni_root_armed=0;
+        } else {
             uint32_t count=omni_count();
             omni_cursor=(uint8_t)((omni_cursor+delta%(int32_t)count+(int32_t)count)%count);
-            if(omni_page==OMNI_SEQ && !omni_view) omni_slot=omni_cursor;
         }
         ui.force=1;
     }
-    if((delta=panel_enc(EN_ALGO))) omni_edit(omni_page==OMNI_SEQ && !omni_view ? 0 : omni_cursor,delta);
+    if((delta=panel_enc(EN_ALGO))) omni_edit(omni_page==OMNI_SEQ ? 0 : omni_cursor,delta);
     for(uint32_t k=0;k<4;k++) if((delta=panel_enc(EN_K1+k))) omni_edit(k,delta);
     (void)panel_enc(EN_PRESET);
     return 1;
@@ -232,11 +235,12 @@ static void omni_preview_draw(void)
             fa_ctext(120,66,&AF_X,b,FA_MU);
             for(uint32_t i=0;i<16;i++) {
                 int32_t x=21+(i%4)*50,y=77+(i/4)*17;
-                if(i==omni_slot) cv_rect(x-1,y-1,49,18,FA_CR);
-                cv_rrect(x,y,47,16,3,os_running && i==os_playhead ? FA_OR : i<os_length ? FA_RED : FA_LINE,bg);
+                uint8_t selected=i==omni_slot, playing=os_running && i==os_playhead;
+                if(selected) cv_rect(x-1,y-1,49,18,playing ? FA_OR : FA_CR);
+                cv_rrect(x,y,47,16,3,selected ? FA_CR : playing ? FA_OR : i<os_length ? FA_RED : FA_LINE,bg);
                 char top[32],bottom[32]; omni_chord_name(i,b); omni_slot_wrap(i<os_length ? b : "-",top,bottom);
-                fa_ctext(x+23,y+(bottom[0] ? 1 : 4),&AF_X,top,FA_CR);
-                if(bottom[0]) fa_ctext(x+23,y+8,&AF_X,bottom,FA_CR);
+                fa_ctext(x+23,y+(bottom[0] ? 1 : 4),&AF_X,top,selected ? bg : FA_CR);
+                if(bottom[0]) fa_ctext(x+23,y+8,&AF_X,bottom,selected ? bg : FA_CR);
             }
         } else {
             omni_chord_name(omni_slot,b); fa_ctext(120,70,&AF_S,b,FA_CR);
@@ -267,15 +271,23 @@ static void omni_preview_draw(void)
         int32_t x=37+k*55;
         if(!labels[k][0]) continue;
         str_cpy(b,"K",2); fmt_int(b+1,k+1); str_cpy(b+str_len(b)," ",2); str_cpy(b+str_len(b),labels[k],12);
-        fa_ctext(x,151,&AF_X,b,(omni_view || omni_page==OMNI_ARP) && omni_cursor==k ? FA_OR : FA_MU);
+        fa_ctext(x,151,&AF_X,b,omni_page==OMNI_ARP && omni_cursor==k ? FA_OR : FA_MU);
         omni_value(k,b); fa_ctext(x,168,text_w(&AF_S,b)>51 ? &AF_X : &AF_S,b,FA_CR);
     }
-    if(omni_view) {
+    if(omni_view && omni_page==OMNI_SEQ) {
+        fa_ctext(120,112,&AF_X,"SELECT: EDIT SLOT",FA_OR);
+        fa_ctext(120,128,&AF_X,"K1-K4: EDIT OPTIONS",FA_MU);
+    } else if(omni_view) {
         omni_value(omni_cursor,b); char row[64]; str_cpy(row,labels[omni_cursor],16); str_cpy(row+str_len(row),": ",3); str_cpy(row+str_len(row),b,24);
         fa_ctext(120,112,&AF_X,row,FA_OR);
         fa_ctext(120,128,&AF_X,"SELECT: MOVE / ALGO: EDIT",FA_MU);
     }
-    fa_ctext(120,190,&AF_X,fa_sq_rec ? "RECORD / SELECT: REST OR BACK" : omni_page==OMNI_ARP && on_source ? "REC: RECORD / HOLD: CLEAR" : "REC INACTIVE",FA_MU);
+    if(omni_page==OMNI_SEQ) {
+        str_cpy(b,"EDIT SLOT ",11); fmt_int(b+str_len(b),omni_slot+1);
+        if(!omni_view) str_cpy(b+str_len(b)," / SELECT: CHORD",17);
+        else { str_cpy(b+str_len(b)," / ",4); fmt_int(b+str_len(b),os_length); }
+        fa_ctext(120,190,&AF_X,b,FA_CR);
+    } else fa_ctext(120,190,&AF_X,fa_sq_rec ? "RECORD / SELECT: REST OR BACK" : omni_page==OMNI_ARP && on_source ? "REC: RECORD / HOLD: CLEAR" : "REC INACTIVE",FA_MU);
     fa_ctext(120,201,&AF_X,omni_page==OMNI_SEQ ? "SEQ: NEXT VIEW / PLAY: TRANSPORT" : "ARP: NEXT VIEW / PLAY: TRANSPORT",FA_MU);
 }
 #endif

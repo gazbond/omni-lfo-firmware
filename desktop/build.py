@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Build the pinned FMini-1 desktop UI preview without changing upstream files."""
+"""Build the Omni browser preview or --hardware FM-1 package in a staged upstream copy."""
 import os
 from pathlib import Path
 import shutil
@@ -65,17 +65,55 @@ def main():
             raise SystemExit("Upstream integration point changed: " + before)
         text = text.replace(before, after)
     app.write_text(text)
+    # Both targets compile the same integration; only the hardware has an audio ISR.
+    for path in (fx, seq, app):
+        path.write_text(path.read_text().replace(
+            "#ifdef OMNI_DESKTOP_PREVIEW",
+            "#if defined(OMNI_DESKTOP_PREVIEW) || defined(OMNI_FIRMWARE)"))
+    hardware = "--hardware" in sys.argv
+    if hardware:
+        shutil.copyfile(ROOT / "desktop/omni_hardware.h", STAGE / "firmware/src/omni_hardware.h")
+        shutil.copyfile(ROOT / "desktop/omni_irq.h", STAGE / "firmware/hal/omni_irq.h")
+        ui = STAGE / "firmware/src/ui.c"
+        ui_text = ui.read_text()
+        anchor = "    busy = song.playing || chain_busy() || transport_req == 1u || seq_counting();"
+        if ui_text.count(anchor) != 1:
+            raise SystemExit("Upstream transport safety integration point changed")
+        ui.write_text(ui_text.replace(anchor, "    busy = os_running || os_request == 1u || song.playing || chain_busy() || transport_req == 1u || seq_counting();"))
+        engine = STAGE / "firmware/src/eng_fmini.c"
+        engine_text = engine.read_text()
+        anchor = "    memcpy(fmini_patch[tr], s, FG_SIZE);\n    RING_PUBLISH();\n    fmini_pgen[tr]++;"
+        if engine_text.count(anchor) != 1:
+            raise SystemExit("Upstream patch publication integration point changed")
+        engine_text = engine_text.replace("static void fmini_set_patch(uint32_t tr, const uint8_t *v)", '#include "../hal/omni_irq.h"\nstatic void fmini_set_patch(uint32_t tr, const uint8_t *v)')
+        engine.write_text(engine_text.replace(anchor, "    uint32_t saved = omni_audio_lock();\n" + anchor + "\n    omni_audio_unlock(saved);"))
+        text = app.read_text().replace(
+            '#include "omni_preview.h"', '#include "omni_preview.h"\n#include "omni_hardware.h"')
+        text = text.replace("omni_keyboard(fm1_input_note_edges());", "omni_hw_keyboard(fm1_input_note_edges());")
+        text = text.replace("if (omni_preview_input(pressed)) return;", "if (omni_hw_input(pressed)) return;")
+        app.write_text(text)
     tests = ROOT / ".tools/preview-tests"
     tests.mkdir(exist_ok=True)
     run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "desktop/tests/sequence_test.c", "-o", str(tests/"sequence"), cwd=ROOT)
     run(str(tests/"sequence"))
     run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "desktop/tests/notes_test.c", "-o", str(tests/"notes"), cwd=ROOT)
     run(str(tests/"notes"))
-    run("cc", "-O1", "-w", "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"),
+    run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"),
         str(ROOT/"desktop/tests/preview_test.c"), "-lm", "-o", str(tests/"panel"))
     run(str(tests/"panel"), str(tests))
     if "--test-only" in sys.argv:
+        return
+    if hardware:
+        unity = STAGE / "firmware/src/felucca.c"
+        unity.write_text("#define OMNI_FIRMWARE 1\n" + unity.read_text())
+        run("sh", "build.sh", "--board", "fm1", cwd=STAGE)
+        run(sys.executable, "tests/target_budget.py", "build/felucca.dis", "tests/target_budget.txt", cwd=STAGE)
+        destination = ROOT / "build/hardware"
+        destination.mkdir(parents=True, exist_ok=True)
+        for package in (STAGE / "build").glob("*.fwsc"):
+            shutil.copyfile(package, destination / ("omni-" + package.name))
+        print("Hardware firmware ready:", destination)
         return
     env = dict(os.environ, EMU_OPT="-O2 -DOMNI_DESKTOP_PREVIEW=1", OUT=str(OUT))
     run("sh", "web/emu/build_wasi.sh", cwd=STAGE, env=env)
@@ -101,7 +139,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT moves within each view; ALGORITHM edits the selection. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. K1-K4 edit their displayed options; ALGORITHM edits K1 on SEQ or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Settings are session-only.</p>')
     html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
     html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
     html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)

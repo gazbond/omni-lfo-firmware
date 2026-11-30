@@ -10,7 +10,7 @@ Open http://127.0.0.1:8790/ and click to enable audio. Allow the initial splash 
 
 ## Controls
 
-Each button cycles its own three views. Opening from another page starts at view 1. SELECT stays within the current view; ALGORITHM edits the selected parameter (degree on the chord grid, the highlighted control on ARP). Knobs do not move selection.
+Each button cycles its own three views. Opening from another page starts at view 1. SELECT chooses the edit slot in all three SEQ views, wrapping through active slots. K1–K4 edit their displayed SEQ options; ALGORITHM edits K1’s option. On ARP, SELECT focuses a control and ALGORITHM edits it. Knobs do not move selection.
 
 | SEQ view | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ Each button cycles its own three views. Opening from another page starts at view
 | Slot options | Inversion | Borrow | CHORD / REST / HOLD | Root latch/reset |
 | Progression | Key | Major / natural minor | Tempo | Transpose |
 
-The grid selects active slots only. Each slot stores its own degree, size, beats, inversion, borrow, mode and root shift. Chord names have no slot numbers. Inversion moves the lowest pitch above the highest in whole octaves. Borrow flips the third while retaining fifth/extensions. The note sequence uses these resolved pitches, preserving inversion register.
+Across all SEQ views, SELECT chooses the chord slot to edit. The selected slot has a solid cream fill with dark text and an EDIT SLOT number below the controls. Slot Options and Progression retain a compact EDIT SLOT current / length footer. Orange indicates playback; when playback and selection coincide, the cream slot has an orange border. The grid selects active slots only. Each slot stores its own degree, size, beats, inversion, borrow, mode and root shift. Chord names have no slot numbers. Inversion moves the lowest pitch above the highest in whole octaves. Borrow flips the third while retaining fifth/extensions. The note sequence uses these resolved pitches, preserving inversion register.
 
 On slot options, turn K4 or select ROOT and turn ALGORITHM right to arm root capture; play a key. Turning left restores the diatonic root. Notes still audition the main instrument. Key/transpose changes also move latched roots.
 
@@ -59,7 +59,7 @@ The pinned upstream checkout is unchanged. `build.py` copies it into `.tools/des
 
 Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, note-limit/order rules, six-view navigation, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
 
-Generated settings and original takes are session-only; normal upstream flash storage is not a performance save format. The browser uses its own preview storage key. Chord boundaries quantize to 32-sample blocks while retaining fractional beat phase; ARP uses native sequencer timing. Hardware build/resource measurements, external MIDI clock integration and versioned performance save/recall remain pending. No device was flashed.
+Generated settings and original takes are session-only; normal upstream flash storage is not a performance save format. The browser uses its own preview storage key. Chord boundaries quantize to 32-sample blocks while retaining fractional beat phase; ARP uses native sequencer timing. An FM-1 hardware package is available through `python desktop/build.py --hardware`; build checks and installation instructions are in [DEVELOPMENT.md](../DEVELOPMENT.md#hardware-build-and-installation). Physical performance measurements, external MIDI clock integration and versioned performance save/recall remain pending.
 
 GPL-3.0-only. FMini-1 v2.6.7 and upstream attribution remain visible.
 

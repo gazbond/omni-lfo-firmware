@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Fixed-size chord timeline. UI writes configuration; the audio clock owns runtime.
- * Desktop worklet runs both on one thread. Hardware synchronization is future work. */
+ * Desktop runs both on one thread; hardware panel edits mask the audio interrupt. */
 #ifndef OMNI_SEQUENCE_H
 #define OMNI_SEQUENCE_H
 #include <stdint.h>
