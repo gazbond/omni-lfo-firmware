@@ -89,3 +89,11 @@ USB installation completed on 30 November 2026: the installer verified the origi
 
 The 30 November persistence update adds a versioned chord/ARP performance record in its own CRC-protected A/B sectors. Stop playback and release keys, then wait for SAVED before powering off; boot restores the performance with playback stopped. Host tests cover bounded decoding, failed-save retries and interrupted writes. WASM tests verify fresh-instance power cycles, recorded-note restoration and deferral during transport. The updated hardware image is 428292 B; RAM data/BSS is 68888 of 73728 B, and the pool is 351800 of 368640 B. All hardware build and unchanged DSP budget gates pass. Package SHA-256: `0c6383b060967ba4b0f2ab1256abd0e6e49db4b65320530a4f60e0e7000e8329`. Physical power-switch testing remains to be done on the device.
 The persistence package was installed over USB and the installer confirmed reboot into `FM-1_900`.
+
+## Mono synth and four drums — 2 December 2026
+
+The integrated build has one shared synth voice and independent kick, snare, tom and shaker voices. Hold HOME to switch between the drum editor and the previous synth view; tap HOME for the native sound page. The V2 performance record adds 20 bytes of drum settings (892 bytes total), migrates V1 with empty lanes, and boots stopped.
+
+Native and WASM checks cover mono ownership, all four drum sources together, exact slot timing, panel routing, randomisation isolation and V1/V2 persistence. Current firmware screenshots are in `docs/screenshots/`, including `drums/editor.png`. The hardware image is 446044 B; data/BSS is 62000 of 73728 B and pool usage is 351800 of 368640 B. The audio ISR static cost is 7646 against the unchanged upstream budget of 9670; separate required guards cover the outlined drum DSP. These checks do not establish physical deadline margin. Analog audition, worst-case device timing and power-switch restoration remain open.
+
+Installable package SHA-256: `bd3b23e32cfe52d5c937543305f6bf1e09e6ae002d219999726a84c27ac244f6`. Hortator source and shaker provenance are recorded in `desktop/vendor/hortator/SOURCES.md`.

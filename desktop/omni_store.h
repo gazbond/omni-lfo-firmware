@@ -4,7 +4,9 @@
 #ifndef OMNI_STORE_H
 #define OMNI_STORE_H
 #include "omni_notes.h"
-#define OMNI_STORE_SIZE (8u+16u+16u*9u+NSTEP*11u)
+#include "omni_drum_state.h"
+#define OMNI_STORE_V1_SIZE (8u+16u+16u*9u+NSTEP*11u)
+#define OMNI_STORE_SIZE (OMNI_STORE_V1_SIZE+20u)
 static uint8_t omni_store_buf[OMNI_STORE_SIZE];
 static uint8_t omni_store_dirty, omni_store_error;
 static uint32_t omni_store_seen, omni_store_saved, omni_store_poll_ms, omni_store_changed_ms, omni_store_retry_ms;
@@ -17,7 +19,7 @@ static uint32_t omni_store_hash(const uint8_t *p)
 static void omni_store_encode(uint8_t *b)
 {
     memset(b,0,OMNI_STORE_SIZE);
-    memcpy(b,"OMNI",4); b[4]=1; b[6]=OMNI_STORE_SIZE&255; b[7]=OMNI_STORE_SIZE>>8;
+    memcpy(b,"OMNI",4); b[4]=2; b[6]=OMNI_STORE_SIZE&255; b[7]=OMNI_STORE_SIZE>>8;
     uint8_t *p=b+8;
     p[0]=os_length; p[1]=os_key; p[2]=os_minor; p[3]=(uint8_t)(os_transpose+12);
     p[4]=os_bpm&255; p[5]=os_bpm>>8;
@@ -33,12 +35,16 @@ static void omni_store_encode(uint8_t *b)
         memcpy(p,s->note,4); p[4]=s->n; p[5]=s->time; p[6]=s->flags; p[7]=s->vel;
         p[8]=s->hit; p[9]=s->acc; p[10]=s->probability;
     }
+    for(uint32_t i=0;i<4;i++,p+=5) {
+        const od_lane_t *s=&od_lanes[i];p[0]=s->mask&255;p[1]=s->mask>>8;
+        p[2]=s->level;p[3]=(uint8_t)(s->tune+24);p[4]=s->decay;
+    }
 }
 /* Validate the entire record before touching live settings. */
 static int omni_store_decode(const uint8_t *b,uint32_t n)
 {
-    if(n!=OMNI_STORE_SIZE || memcmp(b,"OMNI",4) || b[4]!=1 || b[5] ||
-       (uint32_t)(b[6]|b[7]<<8)!=OMNI_STORE_SIZE) return 0;
+    if(n<8 || memcmp(b,"OMNI",4) || b[5] || (uint32_t)(b[6]|b[7]<<8)!=n ||
+       !((b[4]==1 && n==OMNI_STORE_V1_SIZE) || (b[4]==2 && n==OMNI_STORE_SIZE))) return 0;
     const uint8_t *p=b+8;
     uint32_t bpm=p[4]|p[5]<<8;
     if(p[0]<1 || p[0]>16 || p[1]>11 || p[2]>1 || p[3]>24 || bpm<30 || bpm>300 ||
@@ -54,6 +60,8 @@ static int omni_store_decode(const uint8_t *b,uint32_t n)
         if(p[4]>4 || p[5]>ST_REST || p[7]>127 || p[10]>112) return 0;
         for(uint32_t k=0;k<4;k++) if(p[k]>127) return 0;
     }
+    if(b[4]==2) for(uint32_t i=0;i<4;i++,p+=5)
+        if(p[2]>127 || p[3]>48 || p[4]>127) return 0;
     p=b+8;
     os_length=os_length_requested=p[0]; os_key=p[1]; os_minor=p[2]; os_transpose=(int8_t)p[3]-12;
     os_bpm=(uint16_t)bpm; on_source=p[6]; on_length=p[7]; on_division=p[8]; on_gate=p[9];
@@ -66,6 +74,9 @@ static int omni_store_decode(const uint8_t *b,uint32_t n)
         memcpy(s->note,p,4); s->n=p[4]; s->time=p[5]; s->flags=p[6]; s->vel=p[7];
         s->hit=p[8]; s->acc=p[9]; s->probability=p[10];
     }
+    if(b[4]==1) for(uint32_t i=0;i<4;i++) od_lanes[i]=(od_lane_t){0,100,0,64};
+    else for(uint32_t i=0;i<4;i++,p+=5)
+        od_lanes[i]=(od_lane_t){(uint16_t)(p[0]|p[1]<<8),p[2],(int8_t)(p[3]-24),p[4]};
     return 1;
 }
 static void omni_store_boot(void)
@@ -92,7 +103,7 @@ static void omni_store_poll(void)
     omni_store_dirty=sig!=omni_store_saved;
     if(!omni_store_dirty) omni_store_error=0;
     if(omni_store_dirty && !flash_ok) { omni_store_error=1; return; }
-    if(sig!=omni_store_seen || fa_sq_rec || !autosave_quiet()) {
+    if(sig!=omni_store_seen || fa_sq_rec || od_busy() || !autosave_quiet()) {
         omni_store_seen=sig; omni_store_changed_ms=fm1_ms; return;
     }
     if(!omni_store_dirty || (uint32_t)(fm1_ms-omni_store_changed_ms)<2000u ||

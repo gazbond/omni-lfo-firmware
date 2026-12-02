@@ -17,7 +17,7 @@ static int omni_hw_input(uint32_t pressed)
      * the later fa_gl_close then has no flash work inside the critical section. */
     uint32_t exit=(1u<<panel.btn[B_HOME])|(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_EDIT])|
         (1u<<panel.btn[B_SCL])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_SAVE]);
-    if((((pressed>>panel.btn[B_SEQ])&1u) && omni_page!=OMNI_SEQ) ||
+    if(((pressed>>panel.btn[B_HOME])&1u) || (((pressed>>panel.btn[B_SEQ])&1u) && omni_page!=OMNI_SEQ) ||
        (((pressed>>panel.btn[B_ARP])&1u) && omni_page!=OMNI_ARP) || (omni_page && (pressed&exit)))
         fa_cfg_save();
     uint32_t saved = omni_audio_lock();

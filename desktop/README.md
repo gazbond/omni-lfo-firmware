@@ -1,14 +1,14 @@
 # FMini-1 chord-directed desktop sequencer
 
-Runs the actual FMini-1 synth, native sequencer scheduler and native step-recording helpers in WebAssembly. SEQ supplies silent harmony; ARP is the only generated note stream. There is no chord level, sounding chord part, custom LFO arp, glissando engine or separate chord-builder page.
+Runs the actual FMini-1 synth, native sequencer scheduler and native step-recording helpers in WebAssembly. SEQ supplies silent harmony; ARP generates synth notes, alongside four independent drum lanes. There is no chord level, sounding chord part, custom LFO arp, glissando engine or separate chord-builder page.
 
 ```sh
 zsh tools/run-desktop.sh
 ```
 
-Open http://127.0.0.1:8790/ and click to enable audio. Allow the initial splash to finish, then open SEQ or ARP. HOME opens the normal sound pages. PLAY starts/stops the chord timeline and note sequence together; changing pages does not stop playback.
+Open http://127.0.0.1:8790/ and click to enable audio. Allow the initial splash to finish, then open SEQ or ARP. Tap HOME for the normal sound pages; hold HOME for 400 ms to toggle the drum editor. PLAY starts/stops the chord timeline, arp and drums together; changing pages does not stop playback.
 
-[Current firmware screenshots](../docs/screenshots/README.md) cover all six views, slot transition choices and loop settings.
+[Current firmware screenshots](../docs/screenshots/README.md) cover the six chord/arp views, drum editor, slot transition choices and loop settings.
 
 ## Controls
 
@@ -38,19 +38,43 @@ ADAPT is the default and applies when entering that slot, using the next schedul
 
 In **ORIGINAL** mode, recorded pitches play literally, independent of chord key, borrow, inversion, HOLD, REST or the slot’s ARP setting. CHORD-mode order/range/loop controls are inactive and labelled accordingly. The recorded sequence and generated pattern keep separate lengths; switching sources preserves their data. Mode changes release the old generated voice and retain note-clock position; the next note uses the new source.
 
+## Mono synth and drums
+
+One synth note sounds at a time across live keyboard/MIDI and arp. Held live keys override arp, with last-played priority. The arp clock continues while overridden; its next scheduled event resumes after the final live key is released. STOP preserves a held live key. Older multi-note ORIGINAL events play their highest pitch; all recorded pitches remain stored. Poly/unison allocation is disabled. A 32-sample scalar ramp smooths ownership changes without an extra synth voice. The combined dry mix reserves 6 dB of synth headroom for drums.
+
+Hold **HOME** for 400 ms to open DRUMS; hold it again to restore the previous synth/chord/arp view. A tap returns to the synth sound page. SEQ or ARP opens its normal first view. Navigation never resets playback.
+
+The drum page has KICK, SNARE, TOM and SHAKER rows, each with 16 sixteenth-note slots. All lanes share tempo and transport, independent of chord/key/arp length. Patterns start empty on a new performance or a migrated V1 save.
+
+| Control in DRUMS | Action |
+|---|---|
+| ALGORITHM | Select lane |
+| SELECT | Select slot 1–16 |
+| K1 SLOT | Turn selected slot OFF / ON |
+| K2 LEVEL | Selected lane level; 0 silences it |
+| K3 TUNE | Selected lane tuning, −24 to +24 semitones |
+| K4 DECAY | Selected lane decay |
+| Sixteen white keys | Toggle that slot in the selected lane |
+| REC tap | Randomise the selected lane's slots, leaving other lanes and sound settings intact |
+| PLAY | Start/stop both synth/arp and drums |
+
+Randomisation uses approximately 25% fill and ensures a nonempty changed pattern, once per press. It affects future triggers without resetting the clock. Entering DRUMS disarms ORIGINAL recording; its keys and REC cannot alter the take. Slot LEDs show the selected lane's hit pattern. A cream cell is the edit cursor; red means hit, dark means rest, and orange marks the playback column.
+
+Sounds use the pinned Hortator K909 kick, S808 snare and TOM trigger/render code, plus the CC0 shaker source used by its PERC kit. Four compact drum voices can overlap the mono synth; retriggers have a short declick ramp. Drums mix dry through the shared master, with independent level/tune/decay. See [source and sample provenance](vendor/hortator/SOURCES.md).
+
 ## REC in ORIGINAL mode
 
-REC is active only while an ARP view is open and SOURCE is ORIGINAL:
+Synth recording is active only while an ARP view is open and SOURCE is ORIGINAL:
 
 - Tap REC to arm recording. The first played note starts a fresh take, using the native FMini-1 recorder; keyboard and MIDI pitches are supported.
 - SELECT right inserts rests; SELECT left goes back and deletes that slot.
 - Tap REC again to finish; recording also ends automatically at 64 slots.
 - Hold REC for 700 ms to clear, using the native clear behavior.
-- Leaving ARP or changing source disarms recording. REC elsewhere has no action.
+- Leaving ARP or changing source disarms recording. REC in DRUMS randomises the selected lane; elsewhere it has no action.
 
 The generated arp lights the keyboard LEDs while its notes are gated, in CHORD and ORIGINAL modes. In-range pitches light their exact key; pitches outside the current keyboard range light one octave-equivalent key. Gate-off and STOP clear the generated highlights, preserving held/live-note lights.
 
-Native gate fractions and rhythmic divisions are retained. Every straight rate now has an adjacent T (triplet) option: 1/32, 1/16, 1/8, 1/4, 1/2, 1/1, 2BAR and 4BAR. Triplets last two-thirds of the corresponding straight interval; the native scheduler supports the four additional divisions through the staging integration. Main patch, envelopes, filters, effects and modulation feed the generated part. That part owns its voices independently of the live keyboard; STOP cannot cut a same-pitch live key.
+Native gate fractions and rhythmic divisions are retained. Every straight rate now has an adjacent T (triplet) option: 1/32, 1/16, 1/8, 1/4, 1/2, 1/1, 2BAR and 4BAR. Triplets last two-thirds of the corresponding straight interval; the native scheduler supports the four additional divisions through the staging integration. Main patch, envelopes, filters, effects and modulation feed the generated part. Live and generated notes retain independent ownership while sharing one sounding voice; STOP cannot cut a same-pitch live key.
 
 ## Build and verification
 
@@ -61,11 +85,11 @@ python desktop/build.py --test-only
 node desktop/tests/smoke.mjs
 ```
 
-The pinned upstream checkout is unchanged. `build.py` copies it into `.tools/desktop-source/`, installs our headers and integrates them into the staged source. `omni_sequence.h` holds silent harmony and sample-clock progression; `omni_notes.h` resolves note pools; `omni_audio.h` feeds those pitches or native recorded steps to FMini-1's `seq_tick`; `omni_store.h` stores a versioned performance in its own A/B flash record; `omni_preview.h` owns the six views and restricted REC input. A separate internal track renders generated notes while the main track handles live keys and recorded-step storage. The old generated chord track remains unused.
+The pinned upstream checkout is unchanged. `build.py` copies it into `.tools/desktop-source/`, installs our headers and integrates them into the staged source. `omni_sequence.h` holds silent harmony and sample-clock progression; `omni_notes.h` resolves note pools; `omni_audio.h` feeds those pitches or native recorded steps to FMini-1's `seq_tick`; `omni_store.h` stores a versioned performance in its own A/B flash record; `omni_preview.h` and `omni_drum_ui.h` own the pages and input routing; `omni_mono.h` arbitrates synth ownership; `omni_drums.h` owns drum timing/rendering. A separate internal track renders generated notes while the main track handles live keys and recorded-step storage. The old generated chord track remains unused.
 
-Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, note-limit/order rules, six-view navigation and ARP loop/reset/continue/adapt behavior, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. Storage tests cover full performance round trips, bounded decoding, unchanged-state write avoidance, deferred saves, failed-write retry and interrupted-write recovery. Fresh WASM instances simulate power cycles with only NOR contents retained. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
+Tests cover resolver/inversion/borrow, immediate length changes, HOLD/REST, long-run chord phase, five-event pitch cycling, note-limit/order rules, chord/arp/drum navigation, hold-HOME tap isolation, mono priority, four simultaneous drum voices, randomisation and ARP loop/reset/continue/adapt behavior, native recording/rest/back/clear, source-mode independence, main patch following and STOP/live-key ownership. Storage tests cover full performance round trips, bounded decoding, unchanged-state write avoidance, deferred saves, failed-write retry and interrupted-write recovery. Fresh WASM instances simulate power cycles with only NOR contents retained. WASM tests measure real audio, not a UI-only model. Host tests also generate C-rendered screenshots under `.tools/preview-tests/`. On 29 November 2026, browser checks verified six-view cycling, PLAY and two-note ORIGINAL keyboard recording; no console errors/warnings were observed.
 
-Chord progressions (including hidden slots), key/scale/tempo/transpose, ARP source/length/rate/gate/order/range/loop settings, per-slot transition behavior and the ORIGINAL recorded take now autosave as one performance. Stop playback and release keys; after about two seconds quiet, the status changes from UNSAVED to SAVED. Long release tails delay saving until voices finish. Wait for SAVED before switching off. Recording and playback defer flash writes. Power-on restores the last saved performance with transport stopped. A SAVE ERROR leaves edits pending and retries after five seconds. Empty, corrupt or unsupported records leave the current defaults intact; interrupted writes retain the previous valid copy. The browser uses its own preview storage key. Chord boundaries quantize to 32-sample blocks while retaining fractional beat phase; ARP uses native sequencer timing. An FM-1 hardware package is available through `python desktop/build.py --hardware`; build checks and installation instructions are in [DEVELOPMENT.md](../DEVELOPMENT.md#hardware-build-and-installation). Physical performance measurements, external MIDI clock integration and multiple named performance slots remain pending.
+Chord progressions (including hidden slots), key/scale/tempo/transpose, ARP source/length/rate/gate/order/range/loop settings, per-slot transition behavior, all four drum patterns and lane controls, and the ORIGINAL recorded take now autosave as one performance. Stop playback and release keys; after about two seconds quiet, the status changes from UNSAVED to SAVED. Long release tails delay saving until voices finish. Wait for SAVED before switching off. Recording and playback defer flash writes. Power-on restores the last saved performance with transport stopped. A SAVE ERROR leaves edits pending and retries after five seconds. Empty, corrupt or unsupported records leave the current defaults intact; interrupted writes retain the previous valid copy. The browser uses its own preview storage key. Chord boundaries quantize to 32-sample blocks while retaining fractional beat phase; ARP uses native sequencer timing. An FM-1 hardware package is available through `python desktop/build.py --hardware`; build checks and installation instructions are in [DEVELOPMENT.md](../DEVELOPMENT.md#hardware-build-and-installation). Physical performance measurements, external MIDI clock integration and multiple named performance slots remain pending.
 
 GPL-3.0-only. FMini-1 v2.6.7 and upstream attribution remain visible.
 
@@ -75,4 +99,6 @@ On ARP, SELECT focuses visible controls (NOTES/RATE/GATE/ORDER on the main view)
 
 The first audio-enabling click transfers the running silent core into the AudioWorklet, including its memory, queued inputs and input debounce time. It does not boot the instrument again, so the first SEQ/ARP press survives and the splash is not repeated. `desktop/tests/handoff.mjs` checks state/clock/transport preservation and the first SEQ press using the generated worklet.
 
-Performance storage format v1 is 872 bytes with explicit little-endian fields, a version/length header and full validation before restore. It uses the native CRC-protected A/B object store under appended object ID 23, at FM-1 sectors `0xBA000` / `0xBB000` (SMK-37: `0xB1000` / `0xB2000`); native settings, presets and project locations are unchanged. The record contains configuration and recorded steps, not transport state.
+Performance storage format v2 is 892 bytes (v1: 872 bytes) with explicit little-endian fields, a version/length header and full validation before restore. It uses the native CRC-protected A/B object store under appended object ID 23, at FM-1 sectors `0xBA000` / `0xBB000` (SMK-37: `0xB1000` / `0xB2000`); native settings, presets and project locations are unchanged. The record contains configuration, recorded steps and four compact drum lanes, not transport state. V1 records migrate with unchanged synth data and empty drum lanes. Older firmware cannot read V2; repeated V2 saves eventually replace both V1 copies.
+
+The hardware build runs the unchanged upstream DSP budget and a supplemental `desktop/tests/drum_budget.py` guard for the new outlined drum work (required symbols, loop cost, instruction and call counts, and callee targets). These static estimates do not prove real device deadline margin. Physical worst-case timing, analog audition and power-switch checks remain pending.

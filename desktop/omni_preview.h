@@ -3,7 +3,7 @@
 #ifndef OMNI_PREVIEW_H
 #define OMNI_PREVIEW_H
 #include "omni_notes.h"
-enum { OMNI_OFF, OMNI_SEQ, OMNI_ARP };
+enum { OMNI_OFF, OMNI_SEQ, OMNI_ARP, OMNI_DRUMS };
 static uint8_t omni_page, omni_view, omni_cursor, omni_slot, omni_root_armed;
 static const char *const OMNI_DEG[]={"I","ii","iii","IV","V","vi","vii"};
 static const char *const OMNI_KEY[]={"C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"};
@@ -74,13 +74,14 @@ static uint8_t omni_count(void)
 static void omni_disarm(void) { fa_sq_rec=fa_rec_down=fa_rec_done=0; omni_root_armed=0; }
 static void omni_open(uint8_t page)
 {
-    omni_disarm(); omni_page=page; omni_view=0;
+    omni_disarm(); omni_page=page; omni_view=0;od_editing=page==OMNI_DRUMS;
     if(omni_slot>=os_length) omni_slot=os_length-1;
     omni_cursor=page==OMNI_SEQ ? omni_slot : 0;
     fa_sv=fa_ar=fa_sq=fa_sc=fa_tp=fmg_fx=0;
     fa_arp_down=fa_seq_down=0; fa_pp_until=fa_cpu_until=fa_msg_until=0;
     fa_gl_close(); os_init(); ui.force=1;
 }
+#include "omni_drum_ui.h"
 static void omni_source(int32_t delta)
 {
     on_source=(uint8_t)clamp(on_source+delta,0,1);
@@ -146,6 +147,7 @@ static void omni_edit(uint32_t field,int32_t delta)
 }
 static void omni_keyboard(uint32_t edges)
 {
+    if(od_editing) {od_keyboard(edges);return;}
     if(omni_page!=OMNI_SEQ || !omni_root_armed) return;
     for(uint32_t k=0;k<27;k++) if(edges&(1u<<k)) {
         os_step_t candidate=os_steps[omni_slot]; uint8_t notes[6];
@@ -161,6 +163,10 @@ static void omni_keyboard(uint32_t edges)
 static int omni_preview_input(uint32_t pressed)
 {
     os_init();
+    if((pressed>>panel.btn[B_PLAY])&1u) {
+        os_request=(os_running || os_request==1) ? 2 : 1;ui.force=1;return 1;
+    }
+    if(od_home_input(pressed)) return 1;
     trk[0].p[P_AMODE]=trk[0].p[P_AHOLD]=0;
     if(omni_page!=OMNI_ARP || !on_source) { fa_sq_rec=0; fa_rec_down=0; }
     if((pressed>>panel.btn[B_SEQ])&1u) {
@@ -172,6 +178,10 @@ static int omni_preview_input(uint32_t pressed)
         if(omni_page!=OMNI_ARP) omni_open(OMNI_ARP);
         else { omni_view=(omni_view+1)%3; omni_cursor=0; }
         ui.force=1; return 1;
+    }
+    if(od_editing && !((pressed>>panel.btn[B_SEQ])&1u) && !((pressed>>panel.btn[B_ARP])&1u)) {
+        uint32_t exits=(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_EDIT])|(1u<<panel.btn[B_SCL])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_SAVE]);
+        if(!(pressed&exits)) {od_panel(pressed);return 1;}
     }
     if(fa_sq_rec) omni_store_dirty=1;
     /* Native recording helper/state machine, available only here in ORIGINAL. */
@@ -245,6 +255,7 @@ static void omni_value(uint32_t field,char *b)
 }
 static void omni_preview_draw(void)
 {
+    if(od_editing) {od_draw();return;}
     static const char *const seq_titles[]={"CHORD SEQUENCE","SLOT OPTIONS","PROGRESSION"};
     static const char *const arp_titles[]={"NOTE SEQUENCE","NOTE OPTIONS","PLAYBACK OPTIONS"};
     static const char *const seq_labels[3][4]={{"DEGREE","SIZE","BEATS","LENGTH"},{"INVERT","BORROW","MODE","ARP"},{"KEY","SCALE","TEMPO","TRANS"}};

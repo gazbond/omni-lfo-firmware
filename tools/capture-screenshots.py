@@ -17,6 +17,7 @@ CAPTURES = [
     (109, 'seq/root-capture', 'SEQ: root capture'),
     (110, 'arp/playback-loop-reset', 'ARP: loop / RESET'),
     (107, 'arp/playback-loop-continue', 'ARP: loop / CONTINUE'),
+    (111, 'drums/editor', 'DRUMS: four lanes / REC randomise'),
 ]
 
 

@@ -25,16 +25,24 @@ static int st_prog(uint32_t off,const void *src,uint32_t n) {
 typedef struct { uint8_t note[4],n,time,flags,vel,hit,acc,probability; } step_t;
 static struct { int16_t p[1]; step_t step[NSTEP]; } trk[1];
 static int autosave_quiet(void) { return !busy; }
+static int od_busy(void) { return 0; }
 #include "omni_store.h"
 static void poll(uint32_t ms) { fm1_ms=ms; omni_store_poll(); }
 int main(void)
 {
     memset(nor,255,sizeof nor); st_owner_check(); trk[0].p[P_SLEN]=7;
     os_tick(0,44100); on_pool_update(); assert(on_pitch(0)==128);
+    od_randomise(3);od_lanes[3].mask=0;
     os_init(); omni_store_boot();
     assert(!omni_store_dirty && erases==0);
+    uint8_t v1[OMNI_STORE_V1_SIZE];omni_store_encode(omni_store_buf);memcpy(v1,omni_store_buf,sizeof v1);
+    v1[4]=1;v1[6]=sizeof v1&255;v1[7]=sizeof v1>>8;
+    od_lanes[2].mask=0xFFFF;assert(omni_store_decode(v1,sizeof v1));
+    assert(!od_lanes[2].mask && od_lanes[2].level==100);
+
     os_steps[15].arp=OS_ARP_CONTINUE; os_steps[15].root_shift=-12;
     os_key=5; os_minor=1; os_transpose=-3; os_bpm=137; os_set_length(3);
+    od_lanes[0]=(od_lane_t){0x1111,89,-7,108};
     on_length=5; on_source=1; on_division=15; on_gate=90; on_order=2;
     on_low=30; on_high=90; on_loop_continue=1;
     trk[0].step[0]=(step_t){{60,64,67,0},3,0,0,100,0,0,0};
@@ -42,6 +50,12 @@ int main(void)
     busy=1; poll(3000); assert(!erases);
     busy=0; poll(3250); poll(5500); assert(erases==1 && !omni_store_dirty);
     uint8_t expected[OMNI_STORE_SIZE]; omni_store_encode(expected);
+    memcpy(v1,expected,sizeof v1);v1[4]=1;v1[6]=sizeof v1&255;v1[7]=sizeof v1>>8;
+    assert(omni_store_decode(v1,sizeof v1));
+    uint8_t migrated[OMNI_STORE_SIZE];omni_store_encode(migrated);
+    assert(!memcmp(expected+8,migrated+8,OMNI_STORE_V1_SIZE-8));
+    assert(on_source==1 && os_key==5 && trk[0].step[0].n==3 && !od_lanes[0].mask);
+    assert(omni_store_decode(expected,sizeof expected));
     os_key=0; on_length=16; memset(os_steps,0,sizeof os_steps); memset(trk[0].step,0,sizeof trk[0].step);
     omni_store_boot(); uint8_t got[OMNI_STORE_SIZE]; omni_store_encode(got);
     assert(!memcmp(expected,got,sizeof got));
@@ -50,6 +64,8 @@ int main(void)
     uint8_t invalid[OMNI_STORE_SIZE]; memcpy(invalid,expected,sizeof invalid); invalid[8+11]=100;
     assert(!omni_store_decode(invalid,sizeof invalid)); /* LOW > HIGH */
     assert(!omni_store_decode(expected,sizeof expected-1));
+    memcpy(invalid,expected,sizeof invalid);invalid[OMNI_STORE_V1_SIZE+2]=255;
+    assert(!omni_store_decode(invalid,sizeof invalid));
     memcpy(invalid,expected,sizeof invalid); invalid[4]=99;
     assert(!omni_store_decode(invalid,sizeof invalid));
     omni_store_encode(got); assert(!memcmp(expected,got,sizeof got));

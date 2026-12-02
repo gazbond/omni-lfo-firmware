@@ -232,6 +232,21 @@ int main(int argc,char **argv)
     fturn(EN_SELECT,3); assert(omni_cursor==3);
     fturn(EN_ALGO,1); assert(on_loop_continue);
     ui.force=1; fa_draw(); dump(out,107);
+    omni_open(OMNI_ARP); fpress(B_ARP); assert(omni_view==1);
+    fhold(B_HOME); assert(omni_page==OMNI_DRUMS && od_editing && !fa_sq_rec);
+    fturn(EN_ALGO,1); fturn(EN_SELECT,8); assert(od_lane_selected==1 && od_slot_selected==8);
+    fturn(EN_K1,1); assert(od_lanes[1].mask&(1u<<8));
+    fturn(EN_K2,-20); uint8_t level=od_lanes[1].level;
+    od_lanes[0].mask=0x1111;od_lanes[2].mask=0x4400;od_lanes[3].mask=0xAAAA;
+    uint16_t other=od_lanes[0].mask;
+    fpress(B_REC); assert(od_lanes[1].mask && od_lanes[0].mask==other && od_lanes[1].level==level && !fa_sq_rec);
+    uint16_t random_mask=od_lanes[1].mask; fhold(B_REC); assert(!fa_sq_rec && od_lanes[1].mask!=random_mask);
+    omni_keyboard(1u<<0); assert(od_slot_selected==0);
+    ui.force=1; fa_draw(); dump(out,111);
+    fhold(B_HOME); assert(omni_page==OMNI_ARP && omni_view==1 && !od_editing);
+    fhold(B_HOME); assert(omni_page==OMNI_DRUMS);
+    fpress(B_HOME); assert(omni_page==OMNI_OFF && !od_editing);
+    fhold(B_HOME); fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view && !od_editing);
     puts("panel: six views, arp loop/chord behavior, silent chords, native recording/rest/back/clear, source isolation and STOP OK");
     return 0;
 }

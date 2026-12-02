@@ -1,0 +1,35 @@
+{
+  "od_mix": {
+    "cost": 1833,
+    "insns": 645,
+    "call": 2,
+    "targets": [
+      "memset"
+    ],
+    "calls_total": 2
+  },
+  "od_clock": {
+    "cost": 217,
+    "insns": 251,
+    "call": 6,
+    "targets": [
+      "inc_tune",
+      "od_busy"
+    ],
+    "calls_total": 7
+  },
+  "inc_tune": {
+    "cost": 0,
+    "insns": 25,
+    "call": 0,
+    "targets": [],
+    "calls_total": 0
+  },
+  "od_busy": {
+    "cost": 8,
+    "insns": 15,
+    "call": 0,
+    "targets": [],
+    "calls_total": 0
+  }
+}

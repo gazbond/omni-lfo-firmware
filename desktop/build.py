@@ -28,8 +28,18 @@ def main():
         shutil.rmtree(STAGE)
     shutil.copytree(UPSTREAM, STAGE, ignore=shutil.ignore_patterns(".git", "build", "docs", "__pycache__"))
     shutil.copytree(UPSTREAM / "build/gen", STAGE / "build/gen")
-    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h", "omni_store.h"):
+    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h", "omni_store.h", "omni_mono.h", "omni_drums.h", "omni_drum_state.h", "omni_drum_ui.h"):
         shutil.copyfile(ROOT / "desktop" / header, STAGE / "firmware/src" / header)
+    shutil.copytree(ROOT / "desktop/vendor", STAGE / "firmware/src/vendor")
+    core = STAGE / "firmware/src/core.h"
+    core.write_text(core.read_text().replace("#define NVOICE 12", "#define NVOICE 1", 1).replace("} track_t;", "    uint8_t omni_alignment[12]; /* Keep native 16-byte track alignment with one voice. */\n} track_t;", 1))
+    voice = STAGE / "firmware/src/voice.c"
+    text = voice.read_text()
+    text = '#include "omni_mono.h"\n' + text
+    text = text.replace("    uint32_t any = 0, i, mode = trk_vmode(t);", "    if(!omni_note_admit(t)) return;\n    uint32_t any = 0, i, mode = trk_vmode(t);", 1)
+    text = text.replace("nv >= NVOICE ? vel * 36u / 100u", "nv > 1u && nv >= NVOICE ? vel * 36u / 100u", 1)
+    text = text.replace("static void trk_all_off(track_t *t)\n{", "static void trk_all_off(track_t *t)\n{\n    if(t==&trk[0]) {memset(om_live,0,sizeof om_live);om_live_count=0;}", 1)
+    voice.write_text(text)
     storage = STAGE / "firmware/src/storage.c"
     text = storage.read_text()
     text = text.replace("OBJ_PRESET_LAST = OBJ_PRESET0 + 12u, OBJ_COUNT", "OBJ_PRESET_LAST = OBJ_PRESET0 + 12u, OBJ_OMNI, OBJ_COUNT")
@@ -47,6 +57,8 @@ def main():
     if source.count(anchor) != 1:
         raise SystemExit("Upstream division integration point changed")
     source = source.replace(anchor, anchor + "\n#ifdef OMNI_DESKTOP_PREVIEW\n    if(div==12) return quarter/12u; /* 1/32T */\n    if(div>=13 && div<=15) return (quarter << (div-10u))/3u; /* whole-note and bar triplets */\n#endif", 1)
+    source = source.replace("static void mix_block(int32_t *out, uint32_t n)", '#include "omni_drums.h"\nstatic void mix_block(int32_t *out, uint32_t n)', 1)
+    source = source.replace("    if (perf)\n        perf_pre", "    od_mix(mix_l,mix_r,n);\n    if (perf)\n        perf_pre", 1)
     fx.write_text(source)
     seq = STAGE / "firmware/src/seq.c"
     sequence = seq.read_text()
@@ -58,11 +70,15 @@ def main():
         raise SystemExit("Upstream step entry integration point changed")
     sequence = sequence.replace(anchor, "#ifdef OMNI_DESKTOP_PREVIEW\nstatic void omni_note_enter(track_t *t);\n#endif\n" + anchor)
     sequence = sequence.replace("    rec_hold(t, t->seq_idx, len);", "    rec_hold(t, t->seq_idx, len);\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_note_enter(t);\n#endif", 1)
+    sequence = sequence.replace("    sus_clr(trk_index(t), note);", "    omni_live_on(t,note);\n    sus_clr(trk_index(t), note);", 1)
+    sequence = sequence.replace("    rec_release(t, note);\n    arp_remove(t, note);", "    omni_live_off(t,note);\n    rec_release(t, note);\n    arp_remove(t, note);", 1)
+    sequence = sequence.replace("    mute = song.grid == 2u ? ~0u", "    mute = od_editing ? ~0u : song.grid == 2u ? ~0u", 1)
     seq.write_text(sequence)
     web = STAGE / "web/emu/felucca_web.c"
     browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
     browser += '\nEXPORT uint32_t web_note_voices(void) { uint32_t n=0; for(uint32_t i=0;i<NVOICE;i++) n+=trk[2].v[i].gate!=0; return n; }\nEXPORT uint32_t web_note_step(void) { return trk[2].seq_idx; }\nEXPORT uint32_t web_note_pitch(void) { return trk[2].seq_n ? trk[2].seq_notes[0] : 128; }\nEXPORT uint32_t web_preview_page(void) { return omni_page; }\nEXPORT uint32_t web_recording(void) { return fa_sq_rec; }\nEXPORT uint32_t web_sound_matches_main(void) { return !memcmp(fmini_patch[2],fmini_patch[0],FG_SIZE) && trk[2].p[P_E0]==trk[0].p[P_E0]; }\n'
     browser += '\nEXPORT uint32_t web_performance_hash(void) { omni_store_encode(omni_store_buf); return omni_store_hash(omni_store_buf); }\nEXPORT uint32_t web_performance_dirty(void) { return omni_store_dirty; }\nEXPORT uint32_t web_performance_error(void) { return omni_store_error; }\n'
+    browser += '\nEXPORT uint32_t web_drum_mask(uint32_t lane) { return lane<4 ? od_lanes[lane].mask : 0; }\nEXPORT uint32_t web_drum_hits(uint32_t lane) { return lane<4 ? od_hits[lane] : 0; }\nEXPORT uint32_t web_drum_step(void) { return od_step; }\nEXPORT uint32_t web_drum_busy(void) { return od_busy(); }\nEXPORT uint32_t web_live_count(void) { return om_live_count; }\nEXPORT uint32_t web_synth_active(void) { uint32_t n=0; for(uint32_t t=0;t<NTRK;t++) for(uint32_t v=0;v<NVOICE;v++) n+=trk[t].v[v].active!=0; return n; }\n'
     web.write_text(browser)
     app = STAGE / "firmware/src/fmini_app.c"
     text = app.read_text()
@@ -75,15 +91,16 @@ def main():
         "    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_ARP], omni_page == OMNI_ARP);\n    led_put(nl, panel.btn[B_SEQ], omni_page == OMNI_SEQ);\n#else\n    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);",
         "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);": "    led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);\n#endif",
         "    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);": "#ifdef OMNI_DESKTOP_PREVIEW\n    led_put(nl, panel.btn[B_PLAY], os_running);\n#else\n    led_put(nl, panel.btn[B_PLAY], song.playing != 0u);\n#endif",
-        "    c = fm1_in.notes | fa_sound_keys();": "    c = fm1_in.notes | fa_sound_keys();\n#ifdef OMNI_DESKTOP_PREVIEW\n    c |= omni_sound_keys();\n#endif",
+        "    c = fm1_in.notes | fa_sound_keys();": "    c = fm1_in.notes | fa_sound_keys();\n#ifdef OMNI_DESKTOP_PREVIEW\n    c = od_editing ? od_key_lights() : c | omni_sound_keys();\n#endif",
         "    uint32_t pressed = fm1_input_edges(0), k;": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_store_poll();\n#endif\n    uint32_t pressed = fm1_input_edges(0), k;",
         "    fa_primed = 1;": "#ifdef OMNI_DESKTOP_PREVIEW\n    omni_store_boot();\n#endif\n    fa_primed = 1;",
-        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= on_revision * 31u ^ on_source;\n    sig ^= (uint32_t)omni_store_dirty << 29 ^ (uint32_t)omni_store_error << 30;\n#endif",
+        "    sig = fa_signature();": "    sig = fa_signature();\n#ifdef OMNI_DESKTOP_PREVIEW\n    sig ^= os_revision * 16777619u;\n    sig ^= on_revision * 31u ^ on_source ^ od_revision;\n    sig ^= (uint32_t)omni_store_dirty << 29 ^ (uint32_t)omni_store_error << 30;\n#endif",
     }
     for before, after in edits.items():
         if text.count(before) != 1:
             raise SystemExit("Upstream integration point changed: " + before)
         text = text.replace(before, after)
+    text = text.replace("        if (trk[i].p[P_VOICE] != V_POLY)\n            trk[i].p[P_VOICE] = V_MONO;", "        trk[i].p[P_VOICE] = V_MONO;", 1)
     app.write_text(text)
     # Both targets compile the same integration; only the hardware has an audio ISR.
     for path in (fx, seq, app):
@@ -122,6 +139,12 @@ def main():
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"),
         str(ROOT/"desktop/tests/preview_test.c"), "-lm", "-o", str(tests/"panel"))
     run(str(tests/"panel"), str(tests))
+    run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
+        "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/mono_test.c"), "-lm", "-o", str(tests/"mono"))
+    run(str(tests/"mono"))
+    run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
+        "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/drums_test.c"), "-lm", "-o", str(tests/"drums"))
+    run(str(tests/"drums"))
     run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "-I"+str(STAGE/"firmware/src"),
         "desktop/tests/store_test.c", "-o", str(tests/"store"), cwd=ROOT)
     run(str(tests/"store"))
@@ -132,6 +155,7 @@ def main():
         unity.write_text("#define OMNI_FIRMWARE 1\n" + unity.read_text())
         run("sh", "build.sh", "--board", "fm1", cwd=STAGE)
         run(sys.executable, "tests/target_budget.py", "build/felucca.dis", "tests/target_budget.txt", cwd=STAGE)
+        run(sys.executable, str(ROOT/"desktop/tests/drum_budget.py"))
         destination = ROOT / "build/hardware"
         destination.mkdir(parents=True, exist_ok=True)
         for package in (STAGE / "build").glob("*.fwsc"):
@@ -162,7 +186,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. REC is inactive outside ORIGINAL ARP. HOME returns to main instrument sound controls. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. Hold HOME to toggle DRUMS: ALGORITHM chooses a lane, SELECT a slot, K1 edits its hit, K2 level, K3 tune, K4 decay. REC randomises that lane; white keys toggle its slots. Tap HOME for synth sound controls. Held live keys override the mono arp; drums play alongside. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
     html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
     html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
     html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)
@@ -193,6 +217,7 @@ def main():
     run("node", str(ROOT / "desktop/tests/smoke.mjs"))
     run("node", str(ROOT / "desktop/tests/handoff.mjs"))
     run("node", str(ROOT / "desktop/tests/persistence.mjs"))
+    run("node", str(ROOT / "desktop/tests/drums.mjs"))
     print("Desktop preview ready:", OUT)
 
 

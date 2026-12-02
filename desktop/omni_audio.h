@@ -62,6 +62,7 @@ static void omni_audio_block(uint32_t n, uint32_t panic)
     uint8_t starting=os_request==1;
     os_tick(n,FS); /* Resolve harmony before notes on a coincident boundary. */
     song.g[G_BPM]=os_bpm;
+    od_clock(n,starting);
     if(!os_running) {
         seq_release(t); trk_all_off(t); on_active=0; return;
     }
@@ -81,7 +82,15 @@ static void omni_audio_block(uint32_t n, uint32_t panic)
         seq_release(t); trk_all_off(t); /* Preserve the note clock on source/preset changes. */
     }
     on_previous_source=on_source; on_active=1;
-    if(on_source) { memcpy(t->step,trk[0].step,sizeof t->step); on_pattern_valid=0; }
+    if(on_source) {
+        memcpy(t->step,trk[0].step,sizeof t->step); on_pattern_valid=0;
+        /* Keep the stored take intact; older poly events play their highest pitch. */
+        for(uint32_t i=0;i<NSTEP;i++) if(t->step[i].n>1) {
+            uint8_t high=t->step[i].note[0];
+            for(uint32_t k=1;k<t->step[i].n && k<4;k++) if(t->step[i].note[k]>high) high=t->step[i].note[k];
+            t->step[i].note[0]=high; t->step[i].n=1;
+        }
+    }
     else {
         omni_pattern_update(t);
         if(!on_count || on_muted) seq_release(t);
