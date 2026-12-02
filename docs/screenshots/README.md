@@ -27,7 +27,7 @@ The current interface, captured 2 December 2026 from the firmware C renderer. Th
 
 ## DRUMS
 
-[Four-lane editor: kick, snare, tom and shaker](drums/editor.png). Hold HOME toggles back to the previous synth/chord/arp view.
+[Four-lane editor: kick, snare, tom and shaker](drums/editor.png). PRESET adjusts the saved global synth/drums balance shown below the lane controls. Hold HOME toggles back to the previous synth/chord/arp view.
 
 ## Refresh
 

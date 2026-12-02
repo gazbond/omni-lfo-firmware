@@ -5,6 +5,8 @@
 typedef struct { uint16_t mask; uint8_t level; int8_t tune; uint8_t decay; } od_lane_t;
 static od_lane_t od_lanes[4]={{0,100,0,64},{0,100,0,64},{0,100,0,64},{0,100,0,64}};
 static uint8_t od_editing;
+/* 0 = synth only, 64 = centre, 128 = drums only. */
+static uint8_t od_balance=64;
 static uint32_t od_rng=0x936AF251u;
 static uint32_t od_random(void) {
     od_rng^=od_rng<<13;od_rng^=od_rng>>17;od_rng^=od_rng<<5;return od_rng;

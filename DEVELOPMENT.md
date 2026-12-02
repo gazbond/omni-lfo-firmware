@@ -99,3 +99,11 @@ Native and WASM checks cover mono ownership, all four drum sources together, exa
 Installable package SHA-256: `bd3b23e32cfe52d5c937543305f6bf1e09e6ae002d219999726a84c27ac244f6`. Hortator source and shaker provenance are recorded in `desktop/vendor/hortator/SOURCES.md`.
 
 USB installation completed on 2 December 2026. The installer wrote the combined mono synth/drums package and confirmed reboot into `FM-1_900`. The user subsequently confirmed that the four drums alongside the synth, HOME switching, lane/slot editing, selected-lane randomisation and save restoration after powering off/on work. This is a hands-on functional check; no worst-case deadline margin was measured.
+
+## Global synth/drums balance — 2 December 2026
+
+PRESET on DRUMS now adjusts a saved global synth/drums balance. The centre setting removes the former extra quarter-gain attenuation on each drum (+12 dB compared with the previous centre mix); the synth bus, including effects/tails, is half gain at centre. The endpoints isolate synth or drums. A maximum 128-sample gain slew smooths adjustments, and the existing MASTER remains after both buses. V3 adds one byte (893 bytes total); V1/V2 decode with centre balance and retain their existing musical data. Downgrading cannot read V3.
+
+Native tests cover audio endpoints, wet-bus muting, gain slew, panel clamps/lane isolation, V1/V2 migration, V3 round trips and invalid-value rejection. WASM tests verify the actual PRESET input and fresh-instance persistence; dense four-lane maximum-level/decay renders remain finite and unclipped at centre/full drums (peak 0.284 in the tested default configuration). ASan/UBSan drum tests pass. Browser checks confirm the live control and readable screen layout with no console errors/warnings. Current screenshots were refreshed. Physical audition of this revised mix and worst-case device timing remain open.
+
+Final hardware checks pass unchanged: image 446280 B, RAM data/BSS 62000 of 73728 B, pool 351800 of 368640 B; audio ISR static cost 7646/9670 and outlined drum mixer cost 1906 within its existing baseline +10% guard. Package SHA-256: `9871fbac2dd2cf15885cffe319537475622c54528cfff00e025265e92fb8f4ab`. These static checks do not measure physical deadline margin.

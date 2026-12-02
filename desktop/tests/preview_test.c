@@ -237,6 +237,9 @@ int main(int argc,char **argv)
     fturn(EN_ALGO,1); fturn(EN_SELECT,8); assert(od_lane_selected==1 && od_slot_selected==8);
     fturn(EN_K1,1); assert(od_lanes[1].mask&(1u<<8));
     fturn(EN_K2,-20); uint8_t level=od_lanes[1].level;
+    fturn(EN_PRESET,200);assert(od_balance==128 && od_lanes[1].level==level);
+    fturn(EN_PRESET,-300);assert(od_balance==0);
+    fturn(EN_PRESET,64);assert(od_balance==64);
     od_lanes[0].mask=0x1111;od_lanes[2].mask=0x4400;od_lanes[3].mask=0xAAAA;
     uint16_t other=od_lanes[0].mask;
     fpress(B_REC); assert(od_lanes[1].mask && od_lanes[0].mask==other && od_lanes[1].level==level && !fa_sq_rec);

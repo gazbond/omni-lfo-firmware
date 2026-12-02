@@ -18,6 +18,9 @@ for(let lane=0;lane<4;lane++) {
  if(lane<3)turn(e,1,1); // ALGORITHM selects next lane
 }
 assert.deepEqual([0,1,2,3].map(i=>e.web_drum_mask(i)),[1,1,1,1]);
+const beforeMix=e.web_performance_hash();turn(e,2,32);
+assert.notEqual(e.web_performance_hash(),beforeMix);
+assert.deepEqual([0,1,2,3].map(i=>e.web_drum_mask(i)),[1,1,1,1]);
 const hash=e.web_performance_hash();press(e,10);assert.equal(e.web_playing(),1);
 for(let i=0;i<4;i++)assert.equal(e.web_drum_hits(i),1);
 let peak=0;
@@ -52,4 +55,24 @@ view.setUint32(0xBA008,1,true);view.setUint32(0xBA00C,872,true);view.setUint32(0
 view.setUint32(0xBA01C,crc(bytes.slice(0xBA000,0xBA01C)),true);
 const migrated=await boot(bytes.slice());assert.deepEqual([0,1,2,3].map(i=>migrated.web_drum_mask(i)),[0,0,0,0]);
 assert.equal(migrated.web_playing(),0);
-console.log(`WASM drums: hold HOME, four voices, mono arbitration, randomisation, V2 power cycle and V1 migration OK (peak ${peak.toFixed(3)})`);
+console.log(`WASM drums: hold HOME, four voices, mono arbitration, randomisation, V3 mix power cycle and V1 migration OK (peak ${peak.toFixed(3)})`);
+
+// Dense, maximum-level drums at centre and full drum balance stay bounded.
+const stress=await boot();hold(stress,6);
+for(let lane=0;lane<4;lane++) {
+ turn(stress,4,200);turn(stress,6,200);
+ for(let slot=0;slot<16;slot++){turn(stress,3,1);turn(stress,0,1);}
+ if(lane<3)turn(stress,1,1);
+}
+press(stress,10);let stressPeak=0;
+for(let balance=0;balance<2;balance++) {
+ if(balance)turn(stress,2,128);
+ for(let block=0;block<500;block++) {
+  stress.web_render(1024);
+  for(const x of new Float32Array(stress.memory.buffer,stress.web_out_l(),1024)) {
+   assert(Number.isFinite(x));stressPeak=Math.max(stressPeak,Math.abs(x));
+  }
+ }
+}
+assert(stressPeak>0.01 && stressPeak<0.999,'maximum drum levels/decays remain unclipped at centre and full drums');
+press(stress,10);console.log(`WASM mix stress: dense four-lane patterns, maximum level/decay, peak ${stressPeak.toFixed(3)}`);

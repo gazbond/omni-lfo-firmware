@@ -40,7 +40,7 @@ In **ORIGINAL** mode, recorded pitches play literally, independent of chord key,
 
 ## Mono synth and drums
 
-One synth note sounds at a time across live keyboard/MIDI and arp. Held live keys override arp, with last-played priority. The arp clock continues while overridden; its next scheduled event resumes after the final live key is released. STOP preserves a held live key. Older multi-note ORIGINAL events play their highest pitch; all recorded pitches remain stored. Poly/unison allocation is disabled. A 32-sample scalar ramp smooths ownership changes without an extra synth voice. The combined dry mix reserves 6 dB of synth headroom for drums.
+One synth note sounds at a time across live keyboard/MIDI and arp. Held live keys override arp, with last-played priority. The arp clock continues while overridden; its next scheduled event resumes after the final live key is released. STOP preserves a held live key. Older multi-note ORIGINAL events play their highest pitch; all recorded pitches remain stored. Poly/unison allocation is disabled. A 32-sample scalar ramp smooths ownership changes without an extra synth voice. A global balance controls the complete synth bus (including effects/tails) against the dry drums. At centre, synth gain is 0.5 and drum gain is 1.0 before individual lane levels: the drums are 12 dB louder than the earlier fixed mix. Balance changes slew over at most 128 samples.
 
 Hold **HOME** for 400 ms to open DRUMS; hold it again to restore the previous synth/chord/arp view. A tap returns to the synth sound page. SEQ or ARP opens its normal first view. Navigation never resets playback.
 
@@ -50,6 +50,7 @@ The drum page has KICK, SNARE, TOM and SHAKER rows, each with 16 sixteenth-note 
 |---|---|
 | ALGORITHM | Select lane |
 | SELECT | Select slot 1–16 |
+| PRESET MIX | Global synth/drums balance: left synth, right drums; centre S50 / D50. Saved with the performance |
 | K1 SLOT | Turn selected slot OFF / ON |
 | K2 LEVEL | Selected lane level; 0 silences it |
 | K3 TUNE | Selected lane tuning, −24 to +24 semitones |
@@ -99,6 +100,6 @@ On ARP, SELECT focuses visible controls (NOTES/RATE/GATE/ORDER on the main view)
 
 The first audio-enabling click transfers the running silent core into the AudioWorklet, including its memory, queued inputs and input debounce time. It does not boot the instrument again, so the first SEQ/ARP press survives and the splash is not repeated. `desktop/tests/handoff.mjs` checks state/clock/transport preservation and the first SEQ press using the generated worklet.
 
-Performance storage format v2 is 892 bytes (v1: 872 bytes) with explicit little-endian fields, a version/length header and full validation before restore. It uses the native CRC-protected A/B object store under appended object ID 23, at FM-1 sectors `0xBA000` / `0xBB000` (SMK-37: `0xB1000` / `0xB2000`); native settings, presets and project locations are unchanged. The record contains configuration, recorded steps and four compact drum lanes, not transport state. V1 records migrate with unchanged synth data and empty drum lanes. Older firmware cannot read V2; repeated V2 saves eventually replace both V1 copies.
+Performance storage format v3 is 893 bytes (v2: 892 bytes; v1: 872 bytes) with explicit little-endian fields, a version/length header and full validation before restore. It uses the native CRC-protected A/B object store under appended object ID 23, at FM-1 sectors `0xBA000` / `0xBB000` (SMK-37: `0xB1000` / `0xB2000`); native settings, presets and project locations are unchanged. The record contains configuration, recorded steps and four compact drum lanes, not transport state. V1 records migrate with unchanged synth data and empty drum lanes; V2 preserves all existing lanes. Both migrate to a centre balance. Older firmware cannot read V3; repeated V3 saves eventually replace both older copies.
 
 The hardware build runs the unchanged upstream DSP budget and a supplemental `desktop/tests/drum_budget.py` guard for the new outlined drum work (required symbols, loop cost, instruction and call counts, and callee targets). These static estimates do not prove real device deadline margin. Physical worst-case timing, analog audition and power-switch checks remain pending.

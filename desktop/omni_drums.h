@@ -27,6 +27,7 @@ static int32_t od_cut[4]; /* One short declick ramp per retrigger; no extra voic
 static uint8_t od_ramp[4],od_running,od_step;
 static uint64_t od_phase;
 static uint32_t od_hits[4],od_revision;
+static uint8_t od_balance_current=64;
 static int od_busy(void) {
     for(uint32_t i=0;i<4;i++) if(od_voices[i].active || od_ramp[i]) return 1;
     return 0;
@@ -59,10 +60,19 @@ static __attribute__((noinline)) void od_clock(uint32_t n,uint8_t fresh) {
     }
     od_phase+=(uint64_t)n*os_bpm*4u;
 }
-static __attribute__((noinline)) void od_mix(int32_t *l,int32_t *r,uint32_t n) {
+static __attribute__((noinline)) void od_mix(int32_t *l,int32_t *r,int32_t *w,uint32_t n) {
     omni_mono_mix(l,r,n);
-    /* Reserve 6 dB for drums. Keep this gain constant, even when their masks are empty. */
-    for(uint32_t i=0;i<n;i++) {l[i]/=2;r[i]/=2;}
+    uint16_t drum_gain[CTL];
+    /* Balance the complete synth bus, including wet tails. Slew over at most
+     * 128 samples so encoder changes cannot make an abrupt gain jump. */
+    for(uint32_t i=0;i<n;i++) {
+        if(od_balance_current<od_balance) od_balance_current++;
+        else if(od_balance_current>od_balance) od_balance_current--;
+        uint32_t synth_gain=128u-od_balance_current;
+        l[i]=(l[i]+w[i])*(int32_t)synth_gain/128;
+        r[i]=(r[i]+w[i])*(int32_t)synth_gain/128;w[i]=0;
+        drum_gain[i]=od_balance_current*2u;
+    }
     for(uint32_t lane=0;lane<4;lane++) {
         dvoice_t *v=&od_voices[lane];if(!v->active && !od_ramp[lane]) continue;
         int32_t b[CTL]={0};
@@ -79,7 +89,8 @@ static __attribute__((noinline)) void od_mix(int32_t *l,int32_t *r,uint32_t n) {
         for(uint32_t i=0;i<n;i++) {
             int32_t x=b[i];
             if(od_ramp[lane]) {uint32_t a=od_ramp[lane]--;x=(x*(int32_t)(32-a)+od_cut[lane]*(int32_t)a)/32;}
-            x=(x*(int32_t)od_lanes[lane].level)/(127*4);
+            x=(x*(int32_t)od_lanes[lane].level)/127;
+            x=x*(int32_t)drum_gain[i]/128;
             l[i]+=x;r[i]+=x;
         }
     }

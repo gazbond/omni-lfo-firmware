@@ -38,7 +38,7 @@ static void od_keyboard(uint32_t edges)
 }
 static void od_panel(uint32_t pressed)
 {
-    uint8_t before_lane=od_lane_selected,before_slot=od_slot_selected;
+    uint8_t before_lane=od_lane_selected,before_slot=od_slot_selected,before_balance=od_balance;
     od_lane_t before=od_lanes[od_lane_selected];uint32_t before_random=od_random_until;
     int32_t d=panel_enc(EN_ALGO);
     if(d) od_lane_selected=(uint8_t)((od_lane_selected+d%4+4)%4);
@@ -50,10 +50,10 @@ static void od_panel(uint32_t pressed)
     if((d=panel_enc(EN_K2))) {s->level=(uint8_t)clamp(s->level+d,0,127);omni_store_dirty=1;}
     if((d=panel_enc(EN_K3))) {s->tune=(int8_t)clamp(s->tune+d,-24,24);omni_store_dirty=1;}
     if((d=panel_enc(EN_K4))) {s->decay=(uint8_t)clamp(s->decay+d,0,127);omni_store_dirty=1;}
-    (void)panel_enc(EN_PRESET);
+    if((d=panel_enc(EN_PRESET))) {od_balance=(uint8_t)clamp(od_balance+d,0,128);omni_store_dirty=1;}
     if((pressed>>panel.btn[B_REC])&1u) {od_randomise(od_lane_selected);omni_store_dirty=1;od_random_until=fm1_ms+900u;}
     if(od_random_until && (int32_t)(fm1_ms-od_random_until)>=0) od_random_until=0;
-    if(before_lane!=od_lane_selected || before_slot!=od_slot_selected || before_random!=od_random_until ||
+    if(before_balance!=od_balance || before_lane!=od_lane_selected || before_slot!=od_slot_selected || before_random!=od_random_until ||
        memcmp(&before,&od_lanes[od_lane_selected],sizeof before)) {on_revision++;ui.force=1;}
 }
 static uint32_t od_key_lights(void)
@@ -95,6 +95,8 @@ static void od_draw(void)
         if(k==3) {fmt_int(b,s->decay*100/127);str_cpy(b+str_len(b),"%",2);}
         fa_ctext(x,172,&AF_S,b,FA_CR);
     }
-    str_cpy(b,"REC: RANDOMISE ",16);str_cpy(b+str_len(b),OD_NAMES[od_lane_selected],12);
-    fa_ctext(120,190,&AF_X,b,FA_CR);fa_ctext(120,201,&AF_X,"HOLD HOME: BACK / PLAY: BOTH",FA_MU);
+    str_cpy(b,"PRESET MIX: S",16);fmt_int(b+str_len(b),100-od_balance*100/128);
+    str_cpy(b+str_len(b)," / D",5);fmt_int(b+str_len(b),od_balance*100/128);
+    fa_ctext(120,185,&AF_X,b,FA_OR);
+    fa_ctext(120,196,&AF_X,"REC: RANDOM / HOLD HOME: BACK",FA_MU);
 }

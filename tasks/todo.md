@@ -117,3 +117,11 @@ Historical progress remains in Git. Previous plan is archived in reference/chord
 - [x] Capture the current drum page, document controls and limitations, and prepare a reviewed installable package; device flashing is a subsequent delivery action.
 
 **Verification:** Run `python desktop/build.py --test-only`, `python desktop/build.py` and `python desktop/build.py --hardware` after sourcing `tools/dev-env.sh`; capture via `.tools/venv/bin/python tools/capture-screenshots.py`. Review the measured hardware report and checklist before release sign-off.
+
+## Global synth/drums mix — 2 December 2026
+
+- [x] Remove the extra 12 dB drum attenuation at the centre setting.
+- [x] Use PRESET on DRUMS for a global balance, including synth effects/tails; preserve individual lane levels.
+- [x] Save balance in V3; migrate V1/V2 without changing existing musical data.
+- [x] Verify balance endpoints, lane isolation and save validation with native tests.
+- [ ] Audition the revised balance on the physical device.
