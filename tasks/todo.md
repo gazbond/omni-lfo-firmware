@@ -1,6 +1,6 @@
 # Revised implementation checklist
 
-29 November 2026. Follow plan.md. Desktop redesign implemented and verified on 29 November. Persistence and hardware packaging were completed on 30 November; physical worst-case timing and power-switch verification remain open.
+29 November 2026. Follow plan.md. Desktop redesign implemented and verified on 29 November. Persistence and hardware packaging were completed on 30 November; physical worst-case timing remains open. The user confirmed power-switch restoration on 2 December 2026.
 
 - [x] Confirmed: ARP “number of notes” means pattern length; pitches cycle automatically through the current chord.
 - [x] Make the chord timeline silent; remove chord level and generated poly voices.
@@ -13,13 +13,14 @@
 - [x] Verify chord/note boundary ordering, source-mode changes, note ownership and STOP cleanup.
 - [x] Update current-behavior documentation and browser preview after implementation.
 - [x] Add versioned performance persistence, simulate power cycles, pass hardware build checks and install on the FM-1.
-- [ ] Complete physical worst-case CPU/audio and power-switch save/restore checks.
+- [x] Confirm physical power-switch save/restore (user report, 2 December 2026).
+- [ ] Complete physical worst-case CPU/audio measurements.
 
 Historical progress remains in Git. Previous plan is archived in reference/chord-harp-plan-2026-11-27.md.
 
 ## Next phase: simple mono synth + four-lane drums
 
-30 November 2026. Scope follows the latest section of [plan.md](plan.md): **kick, snare, tom, shaker; 16 slots per lane; select lane/slot; randomise the selected lane**. The six-lane proposal is superseded. Implemented 2 December 2026; native/WASM and static hardware checks pass. Physical audition, deadline measurement and power-switch tests remain open. Each task is intended as a small or medium slice; split it further if it grows beyond one focused session.
+30 November 2026. Scope follows the latest section of [plan.md](plan.md): **kick, snare, tom, shaker; 16 slots per lane; select lane/slot; randomise the selected lane**. The six-lane proposal is superseded. Implemented 2 December 2026; native/WASM and static hardware checks pass. The user confirmed sound/control operation and power-switch restoration on 2 December 2026; worst-case deadline measurement remains open. Each task is intended as a small or medium slice; split it further if it grows beyond one focused session.
 
 ### D1 — Confirm the four sounds and resource baseline
 
@@ -70,7 +71,8 @@ Historical progress remains in Git. Previous plan is archived in reference/chord
 ### Checkpoint — Capacity before UI expansion
 
 - [x] Confirm four drum lanes plus mono synth fit the unchanged static build gates; add independent drum DSP guards.
-- [ ] Confirm worst-case device timing and physical sound quality.
+- [x] Confirm physical sound/control operation (user report, 2 December 2026).
+- [ ] Confirm worst-case device timing.
 
 ### D5 — One simple four-row editor
 
@@ -111,7 +113,7 @@ Historical progress remains in Git. Previous plan is archived in reference/chord
 **Dependencies:** D7. **Likely files:** stress/measurement tests, `DEVELOPMENT.md`, controls docs, screenshot capture script/gallery. **Scope:** Medium; physical verification may require user participation.
 
 - [ ] Stress all drums and mono synth with the most expensive permitted patch/effects, maximum tempo, retriggers, live/arp arbitration, USB/MIDI and redraws; target 20% measured deadline margin, bounded stack and zero underruns.
-- [ ] Check all existing regressions, physical sound/control behavior and actual power-switch restoration; retain unchanged image/RAM/pool/DSP gates.
+- [x] Check existing automated regressions and unchanged image/RAM/pool/DSP gates; user confirmed physical sound/control behavior and power-switch restoration on 2 December 2026.
 - [x] Capture the current drum page, document controls and limitations, and prepare a reviewed installable package; device flashing is a subsequent delivery action.
 
 **Verification:** Run `python desktop/build.py --test-only`, `python desktop/build.py` and `python desktop/build.py --hardware` after sourcing `tools/dev-env.sh`; capture via `.tools/venv/bin/python tools/capture-screenshots.py`. Review the measured hardware report and checklist before release sign-off.
