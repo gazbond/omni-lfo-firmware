@@ -107,3 +107,5 @@ PRESET on DRUMS now adjusts a saved global synth/drums balance. The centre setti
 Native tests cover audio endpoints, wet-bus muting, gain slew, panel clamps/lane isolation, V1/V2 migration, V3 round trips and invalid-value rejection. WASM tests verify the actual PRESET input and fresh-instance persistence; dense four-lane maximum-level/decay renders remain finite and unclipped at centre/full drums (peak 0.284 in the tested default configuration). ASan/UBSan drum tests pass. Browser checks confirm the live control and readable screen layout with no console errors/warnings. Current screenshots were refreshed. Physical audition of this revised mix and worst-case device timing remain open.
 
 Final hardware checks pass unchanged: image 446280 B, RAM data/BSS 62000 of 73728 B, pool 351800 of 368640 B; audio ISR static cost 7646/9670 and outlined drum mixer cost 1906 within its existing baseline +10% guard. Package SHA-256: `9871fbac2dd2cf15885cffe319537475622c54528cfff00e025265e92fb8f4ab`. These static checks do not measure physical deadline margin.
+
+The global mix package was installed over USB on 2 December 2026; the installer confirmed reboot into `FM-1_900`.
