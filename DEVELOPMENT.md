@@ -97,3 +97,5 @@ The integrated build has one shared synth voice and independent kick, snare, tom
 Native and WASM checks cover mono ownership, all four drum sources together, exact slot timing, panel routing, randomisation isolation and V1/V2 persistence. Current firmware screenshots are in `docs/screenshots/`, including `drums/editor.png`. The hardware image is 446044 B; data/BSS is 62000 of 73728 B and pool usage is 351800 of 368640 B. The audio ISR static cost is 7646 against the unchanged upstream budget of 9670; separate required guards cover the outlined drum DSP. These checks do not establish physical deadline margin. Analog audition, worst-case device timing and power-switch restoration remain open.
 
 Installable package SHA-256: `bd3b23e32cfe52d5c937543305f6bf1e09e6ae002d219999726a84c27ac244f6`. Hortator source and shaker provenance are recorded in `desktop/vendor/hortator/SOURCES.md`.
+
+USB installation completed on 2 December 2026. The installer wrote the combined mono synth/drums package and confirmed reboot into `FM-1_900`. Physical audition and power-switch testing remain open.
