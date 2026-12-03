@@ -50,7 +50,7 @@ static void od_panel(uint32_t pressed)
     if((d=panel_enc(EN_K2))) {s->level=(uint8_t)clamp(s->level+d,0,127);omni_store_dirty=1;}
     if((d=panel_enc(EN_K3))) {s->tune=(int8_t)clamp(s->tune+d,-24,24);omni_store_dirty=1;}
     if((d=panel_enc(EN_K4))) {s->decay=(uint8_t)clamp(s->decay+d,0,127);omni_store_dirty=1;}
-    if((d=panel_enc(EN_PRESET))) {od_balance=(uint8_t)clamp(od_balance+d,0,128);omni_store_dirty=1;}
+    if((d=panel_enc(EN_PRESET))) {od_balance=(uint8_t)clamp(od_balance+clamp(d,-128,128)*4,0,128);omni_store_dirty=1;}
     if((pressed>>panel.btn[B_REC])&1u) {od_randomise(od_lane_selected);omni_store_dirty=1;od_random_until=fm1_ms+900u;}
     if(od_random_until && (int32_t)(fm1_ms-od_random_until)>=0) od_random_until=0;
     if(before_balance!=od_balance || before_lane!=od_lane_selected || before_slot!=od_slot_selected || before_random!=od_random_until ||

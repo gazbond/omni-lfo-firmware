@@ -32,6 +32,13 @@ static void fturn(uint32_t role, int32_t d)
     fframe();
     host_ticks += 200000u;
 }
+static uint32_t step_label_pixels(void)
+{
+    ui.force=1;fa_draw();uint32_t hash=2166136261u;
+    for(uint32_t y=121;y<130;y++) for(uint32_t x=22;x<218;x++)
+        hash=(hash^host_screen[y*240+x])*16777619u;
+    return hash;
+}
 static void dump(const char *dir, int n)
 {
     char path[1024];
@@ -124,11 +131,17 @@ int main(int argc,char **argv)
         assert(on_division==15); fturn(EN_K2,-11); assert(on_division==2);
     }
     {
-        int length=on_length;
-        fturn(EN_SELECT,1); assert(omni_cursor==1);
-        fturn(EN_ALGO,1); assert(on_division==5 && on_length==length);
-        fturn(EN_ALGO,-1); assert(on_division==2);
-        fturn(EN_SELECT,3); assert(omni_cursor==0);
+        on_length=5;
+        fturn(EN_SELECT,4); assert(omni_cursor==4);
+        fturn(EN_SELECT,1); assert(omni_cursor==0);
+        uint32_t on_label=step_label_pixels();
+        fturn(EN_ALGO,-1); assert(on_step_mode[0]==1); /* OFF */
+        uint32_t off_label=step_label_pixels();assert(off_label!=on_label);
+        fturn(EN_ALGO,2); assert(on_step_mode[0]==2); /* HOLD */
+        assert(step_label_pixels()!=off_label);
+        fturn(EN_K1,-4); assert(on_length==1 && omni_cursor==0);
+        fturn(EN_ALGO,-1); assert(on_step_mode[0]==0); /* ON */
+        on_length=16;
     }
     fpress(B_ARP); assert(omni_view==1);
     fturn(EN_K3,127); assert(on_low==on_high);
@@ -158,7 +171,7 @@ int main(int argc,char **argv)
     fpress(B_PLAY); events_block(32);
     trk[2].seq_idx=1; trk[2].seq_pos=1000; on_length=1;
     fturn(EN_K3,-1); assert(!on_source && !fa_sq_rec);
-    events_block(32); assert(trk[2].seq_pos==1032 && !trk[2].seq_n);
+    events_block(32); assert(trk[2].seq_pos>=1031 && trk[2].seq_pos<=1032 && !trk[2].seq_n); /* Fractional clock correction is at most one sample. */
     fpress(B_PLAY); events_block(32);
     fturn(EN_K3,1); fpress(B_REC); assert(fa_sq_rec);
     fpress(B_HOME); assert(!omni_page && !fa_sq_rec);
@@ -239,7 +252,7 @@ int main(int argc,char **argv)
     fturn(EN_K2,-20); uint8_t level=od_lanes[1].level;
     fturn(EN_PRESET,200);assert(od_balance==128 && od_lanes[1].level==level);
     fturn(EN_PRESET,-300);assert(od_balance==0);
-    fturn(EN_PRESET,64);assert(od_balance==64);
+    fturn(EN_PRESET,16);assert(od_balance==64);
     od_lanes[0].mask=0x1111;od_lanes[2].mask=0x4400;od_lanes[3].mask=0xAAAA;
     uint16_t other=od_lanes[0].mask;
     fpress(B_REC); assert(od_lanes[1].mask && od_lanes[0].mask==other && od_lanes[1].level==level && !fa_sq_rec);
@@ -250,6 +263,29 @@ int main(int argc,char **argv)
     fhold(B_HOME); assert(omni_page==OMNI_DRUMS);
     fpress(B_HOME); assert(omni_page==OMNI_OFF && !od_editing);
     fhold(B_HOME); fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view && !od_editing);
+    omni_open(OMNI_ARP);on_source=1;trk[0].p[P_SLEN]=3;
+    trk[0].step[0]=(step_t){0};trk[0].step[0].time=ST_NOTE;
+    trk[0].step[0].n=1;trk[0].step[0].note[0]=67;
+    fturn(EN_ALGO,-1);assert(trk[0].step[0].time==ST_REST);
+    fturn(EN_ALGO,1);assert(trk[0].step[0].time==ST_NOTE && trk[0].step[0].note[0]==67);
+    fturn(EN_ALGO,1);assert(trk[0].step[0].time==ST_TIE);
+    trk[0].p[P_SLEN]=16;omni_cursor=15;
+    fpress(B_REC);assert(fa_sq_rec);
+    input_on(&trk[0],64,100);input_off(&trk[0],64);
+    fpress(B_REC);assert(!fa_sq_rec && trk[0].p[P_SLEN]==1 && omni_cursor==0);
+    fturn(EN_ALGO,-1);assert(trk[0].step[0].time==ST_REST && !trk[0].step[15].n);
+    /* Native scheduler keeps the preceding gate across HOLD, then OFF releases it. */
+    on_source=0;on_length=3;on_step_mode[0]=0;on_step_mode[1]=2;on_step_mode[2]=1;
+    os_steps[0].mode=OS_PLAY;os_steps[0].arp=OS_ARP_ADAPT;
+    on_low=48;on_high=72;on_gate=16;on_division=3;
+    os_request=1;events_block(32);
+    assert(trk[2].seq_n==1 && trk[2].seq_hold);
+    uint8_t pitch=trk[2].seq_notes[0];
+    for(int i=0;i<1000 && trk[2].seq_idx==0;i++) events_block(32);
+    assert(trk[2].seq_idx==1 && trk[2].seq_n==1 && trk[2].seq_notes[0]==pitch);
+    for(int i=0;i<1000 && trk[2].seq_idx==1;i++) events_block(32);
+    assert(trk[2].seq_idx==2 && !trk[2].seq_n);
+    memset(on_step_mode,0,sizeof on_step_mode);
     puts("panel: six views, arp loop/chord behavior, silent chords, native recording/rest/back/clear, source isolation and STOP OK");
     return 0;
 }

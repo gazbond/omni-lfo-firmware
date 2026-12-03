@@ -69,6 +69,7 @@ static uint32_t omni_sound_keys(void)
 static uint8_t omni_count(void)
 {
     if(omni_page==OMNI_SEQ) return os_length;
+    if(omni_page==OMNI_ARP && !omni_view) return on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length;
     return 4;
 }
 static void omni_disarm(void) { fa_sq_rec=fa_rec_down=fa_rec_done=0; omni_root_armed=0; }
@@ -145,6 +146,18 @@ static void omni_edit(uint32_t field,int32_t delta)
     }
     on_revision++; ui.force=1;
 }
+static void omni_step_edit(int32_t delta)
+{
+    uint8_t *mode=&on_step_mode[omni_cursor];
+    int32_t value=on_source ? (trk[0].step[omni_cursor].time==ST_TIE ? 2 : trk[0].step[omni_cursor].time==ST_NOTE && trk[0].step[omni_cursor].n ? 1 : 0) : (*mode==1 ? 0 : *mode==2 ? 2 : 1);
+    value=clamp(value+delta,0,2);
+    if(on_source) {
+        step_t *s=&trk[0].step[omni_cursor];
+        s->time=value==2 ? ST_TIE : value ? ST_NOTE : ST_REST;
+        if(value==1 && !s->n) {s->n=1;s->note[0]=60;s->vel=100;}
+    } else { *mode=value==0 ? 1 : value==2 ? 2 : 0; }
+    on_pattern_valid=0; omni_store_dirty=1; on_revision++; ui.force=1;
+}
 static void omni_keyboard(uint32_t edges)
 {
     if(od_editing) {od_keyboard(edges);return;}
@@ -163,6 +176,12 @@ static void omni_keyboard(uint32_t edges)
 static int omni_preview_input(uint32_t pressed)
 {
     os_init();
+    /* A slower tempo can make a saved A-SYNC division exceed the delay line.
+     * Keep the delay audible at the next shorter fitting musical division. */
+    if(song.g[G_DTIME]==7 && (!dly_fits() || song.g[G_DRREV]>11)) {
+        song.g[G_DRREV]=(int16_t)async_turn(clamp(song.g[G_DRREV],0,11),1);
+        fmg_gdirty=1;
+    }
     if((pressed>>panel.btn[B_PLAY])&1u) {
         os_request=(os_running || os_request==1) ? 2 : 1;ui.force=1;return 1;
     }
@@ -198,6 +217,9 @@ static int omni_preview_input(uint32_t pressed)
         os_request=(os_running || os_request==1) ? 2 : 1; ui.force=1; return 1;
     }
     if(!omni_page) return 0;
+    /* Recording a replacement take can shorten ORIGINAL without a K1 edit. */
+    if(omni_page==OMNI_ARP && !omni_view && omni_cursor>=omni_count())
+        omni_cursor=omni_count()-1;
     uint32_t exit=(1u<<panel.btn[B_HOME])|(1u<<panel.btn[B_LFO])|(1u<<panel.btn[B_EDIT])|
         (1u<<panel.btn[B_SCL])|(1u<<panel.btn[B_FX])|(1u<<panel.btn[B_ENV])|(1u<<panel.btn[B_GLO])|(1u<<panel.btn[B_SAVE]);
     if(pressed&exit) { omni_open(OMNI_OFF); return 0; }
@@ -214,7 +236,10 @@ static int omni_preview_input(uint32_t pressed)
         }
         ui.force=1;
     }
-    if((delta=panel_enc(EN_ALGO))) omni_edit(omni_page==OMNI_SEQ ? (omni_view==1 ? 4 : 0) : omni_cursor,delta);
+    if((delta=panel_enc(EN_ALGO))) {
+        if(omni_page==OMNI_ARP && !omni_view && !fa_sq_rec) omni_step_edit(delta);
+        else omni_edit(omni_page==OMNI_SEQ ? (omni_view==1 ? 4 : 0) : omni_cursor,delta);
+    }
     for(uint32_t k=0;k<4;k++) if((delta=panel_enc(EN_K1+k))) omni_edit(k,delta);
     (void)panel_enc(EN_PRESET);
     return 1;
@@ -291,11 +316,14 @@ static void omni_preview_draw(void)
             fa_ctext(120,65,&AF_X,on_source ? "ORIGINAL / REC + KEYBOARD" : "CHORD-DIRECTED / AUTO PITCH",FA_MU);
             uint32_t length=on_source ? clamp(trk[0].p[P_SLEN],1,NSTEP) : on_length;
             for(uint32_t i=0;i<NSTEP;i++) {
-                int32_t x=23+(i%16)*12,y=80+(i/16)*15;
-                uint16_t color=i>=length ? FA_LINE : on_source && !trk[0].step[i].n ? FA_MU : FA_RED;
+                int32_t x=23+(i%16)*12,y=76+(i/16)*11;
+                uint8_t mode=on_source ? (trk[0].step[i].time==ST_TIE ? 2 : trk[0].step[i].time==ST_NOTE && trk[0].step[i].n ? 0 : 1) : on_step_mode[i];
+                uint16_t color=i>=length ? FA_LINE : mode==1 ? FA_MU : FA_RED;
+                if(i==omni_cursor) cv_rect(x-1,y-1,12,11,FA_CR);
                 if(os_running && i==trk[2].seq_idx) color=FA_OR;
                 if(fa_sq_rec && i==fa_sq_cur) color=FA_CR;
-                cv_rrect(x,y,10,11,2,color,bg);
+                cv_rrect(x,y,10,9,2,color,bg);
+                if(i<length && mode==2) cv_rect(x+2,y+5,6,1,FA_CR);
             }
         } else {
             fa_ctext(120,72,&AF_S,on_source ? "ORIGINAL" : "CHORD",FA_CR);
@@ -307,7 +335,7 @@ static void omni_preview_draw(void)
         int32_t x=37+k*55;
         if(!labels[k][0]) continue;
         str_cpy(b,"K",2); fmt_int(b+1,k+1); str_cpy(b+str_len(b)," ",2); str_cpy(b+str_len(b),labels[k],12);
-        fa_ctext(x,151,&AF_X,b,omni_page==OMNI_ARP && omni_cursor==k ? FA_OR : FA_MU);
+        fa_ctext(x,151,&AF_X,b,omni_page==OMNI_ARP && omni_view && omni_cursor==k ? FA_OR : FA_MU);
         omni_value(k,b); fa_ctext(x,168,text_w(&AF_S,b)>51 ? &AF_X : &AF_S,b,FA_CR);
     }
     if(omni_view && omni_page==OMNI_SEQ) {
@@ -329,6 +357,14 @@ static void omni_preview_draw(void)
         if(!omni_view) str_cpy(b+str_len(b)," / SELECT: CHORD",17);
         else { str_cpy(b+str_len(b)," / ",4); fmt_int(b+str_len(b),os_length); }
         fa_ctext(120,190,&AF_X,b,FA_CR);
+    } else if(!omni_view && !fa_sq_rec) {
+        static const char *const states[]={"OFF","ON","HOLD"};
+        uint8_t state=on_source ? (trk[0].step[omni_cursor].time==ST_TIE ? 2 : trk[0].step[omni_cursor].time==ST_NOTE && trk[0].step[omni_cursor].n ? 1 : 0) : (on_step_mode[omni_cursor]==1 ? 0 : on_step_mode[omni_cursor]==2 ? 2 : 1);
+        str_cpy(b,"EDIT STEP ",11); fmt_int(b+str_len(b),omni_cursor+1);
+        str_cpy(b+str_len(b)," / ",4); str_cpy(b+str_len(b),states[state],5);
+        fa_ctext(120,121,&AF_X,b,FA_CR);
+        fa_ctext(120,134,&AF_X,"SELECT: STEP / ALGO: OFF ON HOLD",FA_MU);
+        fa_ctext(120,190,&AF_X,on_source ? "REC: RECORD / HOLD: CLEAR" : "HOLD: SUSTAIN PREVIOUS NOTE",FA_MU);
     } else fa_ctext(120,190,&AF_X,fa_sq_rec ? "RECORD / SELECT: REST OR BACK" : omni_page==OMNI_ARP && on_source ? "REC: RECORD / HOLD: CLEAR" : "REC INACTIVE",FA_MU);
     fa_ctext(120,201,&AF_X,omni_page==OMNI_SEQ ? "SEQ: NEXT VIEW / PLAY: TRANSPORT" : "ARP: NEXT VIEW / PLAY: TRANSPORT",FA_MU);
 }

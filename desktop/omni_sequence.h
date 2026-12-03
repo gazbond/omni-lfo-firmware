@@ -79,19 +79,18 @@ static void os_tick(uint32_t n, uint32_t rate)
         os_enter();
     }
     if (!os_running) return;
+    os_step_bpm=os_bpm<30 ? 30 : os_bpm>300 ? 300 : os_bpm;
     if(os_length!=os_length_requested) os_set_length(os_length_requested);
     if(os_playhead>=os_length) {
         os_note_count=0; os_playhead=0; os_phase=0; os_enter();
     }
     while (os_phase >= (uint64_t)rate*60*os_step_beats) {
-        uint16_t previous_bpm = os_step_bpm;
         os_phase -= (uint64_t)rate*60*os_step_beats;
         if (++os_playhead >= os_length) {
             os_playhead = 0;
             os_length = os_length_requested;
         }
         os_enter();
-        os_phase = os_phase * os_step_bpm / previous_bpm;
     }
     os_phase += (uint64_t)n*os_step_bpm;
 }

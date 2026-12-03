@@ -43,6 +43,7 @@ int main(void)
     os_steps[15].arp=OS_ARP_CONTINUE; os_steps[15].root_shift=-12;
     os_key=5; os_minor=1; os_transpose=-3; os_bpm=137; os_set_length(3);
     od_lanes[0]=(od_lane_t){0x1111,89,-7,108};od_balance=96;
+    on_step_mode[0]=1;on_step_mode[1]=2;
     on_length=5; on_source=1; on_division=15; on_gate=90; on_order=2;
     on_low=30; on_high=90; on_loop_continue=1;
     trk[0].step[0]=(step_t){{60,64,67,0},3,0,0,100,0,0,0};
@@ -58,7 +59,11 @@ int main(void)
     uint8_t v2[OMNI_STORE_V2_SIZE];memcpy(v2,expected,sizeof v2);
     v2[4]=2;v2[6]=sizeof v2&255;v2[7]=sizeof v2>>8;
     assert(omni_store_decode(v2,sizeof v2));assert(od_balance==64 && od_lanes[0].mask==0x1111);
-    assert(omni_store_decode(expected,sizeof expected));assert(od_balance==96);
+    assert(omni_store_decode(expected,sizeof expected));assert(od_balance==96 && on_step_mode[0]==1 && on_step_mode[1]==2);
+    uint8_t v3[OMNI_STORE_V3_SIZE];memcpy(v3,expected,sizeof v3);
+    v3[4]=3;v3[6]=sizeof v3&255;v3[7]=sizeof v3>>8;
+    assert(omni_store_decode(v3,sizeof v3));assert(od_balance==96 && !on_step_mode[0] && !on_step_mode[1]);
+    assert(omni_store_decode(expected,sizeof expected));
     od_balance=0;os_key=0; on_length=16; memset(os_steps,0,sizeof os_steps); memset(trk[0].step,0,sizeof trk[0].step);
     omni_store_boot(); uint8_t got[OMNI_STORE_SIZE]; omni_store_encode(got);
     assert(!memcmp(expected,got,sizeof got));
@@ -70,6 +75,8 @@ int main(void)
     memcpy(invalid,expected,sizeof invalid);invalid[OMNI_STORE_V1_SIZE+2]=255;
     assert(!omni_store_decode(invalid,sizeof invalid));
     memcpy(invalid,expected,sizeof invalid);invalid[OMNI_STORE_V2_SIZE]=129;
+    assert(!omni_store_decode(invalid,sizeof invalid));
+    memcpy(invalid,expected,sizeof invalid);invalid[OMNI_STORE_V3_SIZE]=3;
     assert(!omni_store_decode(invalid,sizeof invalid));
     memcpy(invalid,expected,sizeof invalid); invalid[4]=99;
     assert(!omni_store_decode(invalid,sizeof invalid));

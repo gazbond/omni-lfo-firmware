@@ -4,6 +4,8 @@
 static uint8_t on_active, on_previous_source;
 static uint32_t on_triggers, on_event, on_seen_entry;
 static uint8_t on_harmony[6], on_harmony_count, on_muted;
+static uint32_t on_clock_fraction, on_clock_period;
+static uint8_t on_clock_division;
 /* Called exactly once at each native step boundary, including one-note loops. */
 static void omni_note_enter(track_t *t)
 {
@@ -12,7 +14,7 @@ static void omni_note_enter(track_t *t)
         if(!t->seq_idx && !on_loop_continue) on_event=0;
         step_t *s=&t->step[t->seq_idx]; memset(s,0,sizeof *s);
         uint8_t note=on_muted ? 128 : on_pitch(on_event);
-        s->time=note<128 ? ST_NOTE : ST_REST;
+        s->time=on_step_mode[t->seq_idx]==2 && !on_muted ? ST_TIE : on_step_mode[t->seq_idx]==1 || note>=128 ? ST_REST : ST_NOTE;
         if(note<128) { s->note[0]=note; s->n=1; s->vel=100; }
         uint32_t cycle=on_order==2 && on_count>1 ? 2*(on_count-1) : on_count;
         on_event=cycle ? (on_event+1)%cycle : 0;
@@ -30,7 +32,7 @@ static __attribute__((noinline)) void omni_pattern_update(track_t *t)
     for(uint32_t i=0;i<NSTEP;i++) {
         step_t *s=&t->step[i]; memset(s,0,sizeof *s);
         uint8_t note=on_muted ? 128 : on_pitch(i);
-        s->time=note<128 ? ST_NOTE : ST_REST;
+        s->time=on_step_mode[i]==2 && !on_muted ? ST_TIE : on_step_mode[i]==1 || note>=128 ? ST_REST : ST_NOTE;
         if(note<128) { s->note[0]=note; s->n=1; s->vel=100; }
     }
     on_pattern_revision=os_revision; on_pattern_low=on_low; on_pattern_high=on_high;
@@ -54,6 +56,31 @@ static void omni_note_start(track_t *t)
     t->seq_idx=(uint16_t)seq_before_first(0,t->p[P_SLEN],&t->seq_dir);
     t->seq_pos=0x7FFFFFFF; t->rskip_n=t->rh_n=t->rat_left=0;
     t->nd_late=t->nd_early=ND_NONE; t->nd_fired=0; on_event=0;
+    on_clock_fraction=on_clock_period=0;
+}
+/* Feed the native scheduler fractional, tempo-derived elapsed time. Its whole-
+ * sample division otherwise loses a fraction of a sample on EVERY event, while
+ * the drum clock retains it. Keep native notes, gates and ties unchanged. */
+static uint32_t omni_note_elapsed(track_t *t,uint32_t n)
+{
+    static const uint8_t numerator[]={1,1,1,1,1,1,2,4,8,16,4,2,1,8,16,32};
+    static const uint8_t denominator[]={1,2,4,8,3,6,1,1,1,1,3,3,12,3,3,3};
+    uint32_t period=div_samples(on_division);
+    if(on_clock_period && (on_clock_period!=period || on_clock_division!=on_division)) {
+        if(t->seq_pos<0x7FFFFFFFu)
+            t->seq_pos=(uint32_t)((uint64_t)t->seq_pos*period/on_clock_period);
+        t->seq_off=(uint32_t)((uint64_t)t->seq_off*period/on_clock_period);
+        on_clock_fraction=0;
+    }
+    on_clock_period=period;on_clock_division=on_division;
+    if(t->seq_pos>=0x7FFFFFFFu) return n; /* First event establishes time zero. */
+    uint32_t divisor=FS*60u*numerator[on_division];
+    /* n <= CTL (32), BPM <= 300: this product plus the remainder fits uint32_t
+     * even for the longest division (32/3 quarter notes). One divide per block. */
+    uint32_t elapsed=on_clock_fraction+n*os_bpm*denominator[on_division]*period;
+    uint32_t ticks=elapsed/divisor;
+    on_clock_fraction=elapsed-ticks*divisor;
+    return ticks;
 }
 static void omni_audio_block(uint32_t n, uint32_t panic)
 {
@@ -103,5 +130,5 @@ static void omni_audio_block(uint32_t n, uint32_t panic)
     }
     /* Reuse native scheduling and gate semantics. Other native tracks stay stopped. */
     uint8_t playing=song.playing; song.playing=1;
-    seq_tick(t,n); song.playing=playing;
+    seq_tick(t,omni_note_elapsed(t,n)); song.playing=playing;
 }

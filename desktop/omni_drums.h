@@ -71,7 +71,7 @@ static __attribute__((noinline)) void od_mix(int32_t *l,int32_t *r,int32_t *w,ui
         uint32_t synth_gain=128u-od_balance_current;
         l[i]=(l[i]+w[i])*(int32_t)synth_gain/128;
         r[i]=(r[i]+w[i])*(int32_t)synth_gain/128;w[i]=0;
-        drum_gain[i]=od_balance_current*2u;
+        drum_gain[i]=od_balance_current*6u;
     }
     for(uint32_t lane=0;lane<4;lane++) {
         dvoice_t *v=&od_voices[lane];if(!v->active && !od_ramp[lane]) continue;
@@ -90,7 +90,7 @@ static __attribute__((noinline)) void od_mix(int32_t *l,int32_t *r,int32_t *w,ui
             int32_t x=b[i];
             if(od_ramp[lane]) {uint32_t a=od_ramp[lane]--;x=(x*(int32_t)(32-a)+od_cut[lane]*(int32_t)a)/32;}
             x=(x*(int32_t)od_lanes[lane].level)/127;
-            x=x*(int32_t)drum_gain[i]/128;
+            x=(int32_t)((int64_t)x*drum_gain[i]/128);
             l[i]+=x;r[i]+=x;
         }
     }

@@ -18,7 +18,7 @@ for(let lane=0;lane<4;lane++) {
  if(lane<3)turn(e,1,1); // ALGORITHM selects next lane
 }
 assert.deepEqual([0,1,2,3].map(i=>e.web_drum_mask(i)),[1,1,1,1]);
-const beforeMix=e.web_performance_hash();turn(e,2,32);
+const beforeMix=e.web_performance_hash();turn(e,2,8); // Balance 96: both buses remain audible.
 assert.notEqual(e.web_performance_hash(),beforeMix);
 assert.deepEqual([0,1,2,3].map(i=>e.web_drum_mask(i)),[1,1,1,1]);
 const hash=e.web_performance_hash();press(e,10);assert.equal(e.web_playing(),1);
@@ -55,7 +55,7 @@ view.setUint32(0xBA008,1,true);view.setUint32(0xBA00C,872,true);view.setUint32(0
 view.setUint32(0xBA01C,crc(bytes.slice(0xBA000,0xBA01C)),true);
 const migrated=await boot(bytes.slice());assert.deepEqual([0,1,2,3].map(i=>migrated.web_drum_mask(i)),[0,0,0,0]);
 assert.equal(migrated.web_playing(),0);
-console.log(`WASM drums: hold HOME, four voices, mono arbitration, randomisation, V3 mix power cycle and V1 migration OK (peak ${peak.toFixed(3)})`);
+console.log(`WASM drums: hold HOME, four voices, mono arbitration, randomisation, V4 mix power cycle and V1 migration OK (peak ${peak.toFixed(3)})`);
 
 // Dense, maximum-level drums at centre and full drum balance stay bounded.
 const stress=await boot();hold(stress,6);

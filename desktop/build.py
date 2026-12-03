@@ -101,6 +101,12 @@ def main():
             raise SystemExit("Upstream integration point changed: " + before)
         text = text.replace(before, after)
     text = text.replace("        if (trk[i].p[P_VOICE] != V_POLY)\n            trk[i].p[P_VOICE] = V_MONO;", "        trk[i].p[P_VOICE] = V_MONO;", 1)
+    anchor = "        song.g[G_DRREV] = (int16_t)best;\n        fmg_gdirty = 1;"
+    if text.count(anchor) != 1:
+        raise SystemExit("Upstream delay TAP integration point changed")
+    text = text.replace(anchor, "        song.g[G_DRREV] = (int16_t)best;\n"
+        "        if(song.g[G_DTIME]==7) dly_time_convert(1); /* TAP's ms -> synced division. */\n"
+        "        fmg_gdirty = 1;", 1)
     app.write_text(text)
     # Both targets compile the same integration; only the hardware has an audio ISR.
     for path in (fx, seq, app):
@@ -111,6 +117,14 @@ def main():
     if hardware:
         shutil.copyfile(ROOT / "desktop/omni_hardware.h", STAGE / "firmware/src/omni_hardware.h")
         shutil.copyfile(ROOT / "desktop/omni_irq.h", STAGE / "firmware/hal/omni_irq.h")
+        # Keep the GPIO scan out of the USB/timer function's register allocation.
+        # input_budget.py accounts for BOTH functions under the original budget.
+        inputs = STAGE / "firmware/hal/fm1_input.h"
+        input_text = inputs.read_text()
+        anchor = "static void fm1_input_tick(void)"
+        if input_text.count(anchor) != 1:
+            raise SystemExit("Upstream input scan integration point changed")
+        inputs.write_text(input_text.replace(anchor, "static __attribute__((noinline)) void fm1_input_tick(void)"))
         ui = STAGE / "firmware/src/ui.c"
         ui_text = ui.read_text()
         anchor = "    busy = song.playing || chain_busy() || transport_req == 1u || seq_counting();"
@@ -145,6 +159,14 @@ def main():
     run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1", "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/drums_test.c"), "-lm", "-o", str(tests/"drums"))
     run(str(tests/"drums"))
+    run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1",
+        "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
+        "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/sync_test.c"), "-lm", "-o", str(tests/"sync"))
+    run(str(tests/"sync"))
+    run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1",
+        "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
+        "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/fx_routing_test.c"), "-lm", "-o", str(tests/"fx-routing"))
+    run(str(tests/"fx-routing"))
     run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "-I"+str(STAGE/"firmware/src"),
         "desktop/tests/store_test.c", "-o", str(tests/"store"), cwd=ROOT)
     run(str(tests/"store"))
@@ -156,6 +178,7 @@ def main():
         run("sh", "build.sh", "--board", "fm1", cwd=STAGE)
         run(sys.executable, "tests/target_budget.py", "build/felucca.dis", "tests/target_budget.txt", cwd=STAGE)
         run(sys.executable, str(ROOT/"desktop/tests/drum_budget.py"))
+        run(sys.executable, str(ROOT/"desktop/tests/input_budget.py"))
         destination = ROOT / "build/hardware"
         destination.mkdir(parents=True, exist_ok=True)
         for package in (STAGE / "build").glob("*.fwsc"):
@@ -186,7 +209,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on every SEQ view and focuses a control on ARP. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on ARP. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. Hold HOME to toggle DRUMS: ALGORITHM chooses a lane, SELECT a slot, K1 edits its hit, K2 level, K3 tune, K4 decay. PRESET balances synth/drums (left/right). REC randomises that lane; white keys toggle its slots. Tap HOME for synth sound controls. Held live keys override the mono arp; drums play alongside. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on SEQ and the edit step on the main ARP view; ALGORITHM sets ARP steps OFF / ON / HOLD. Other ARP views use SELECT to focus a control. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on other ARP views. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. Hold HOME to toggle DRUMS: ALGORITHM chooses a lane, SELECT a slot, K1 edits its hit, K2 level, K3 tune, K4 decay. PRESET balances synth/drums (left/right), 32 clicks end to end. REC randomises that lane; white keys toggle its slots. Tap HOME for synth sound controls. Held live keys override the mono arp; drums play alongside. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
     html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
     html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
     html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)

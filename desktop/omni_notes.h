@@ -4,6 +4,8 @@
 #define OMNI_NOTES_H
 #include "omni_sequence.h"
 static uint8_t on_source, on_length=16, on_division=2, on_gate=64, on_order, on_low=48, on_high=72;
+/* CHORD steps: 0 ON (legacy default), 1 OFF, 2 HOLD. */
+static uint8_t on_step_mode[64];
 static uint8_t on_pool[128], on_count, on_first;
 static uint32_t on_revision;
 static uint8_t on_loop_continue;

@@ -109,3 +109,27 @@ Native tests cover audio endpoints, wet-bus muting, gain slew, panel clamps/lane
 Final hardware checks pass unchanged: image 446280 B, RAM data/BSS 62000 of 73728 B, pool 351800 of 368640 B; audio ISR static cost 7646/9670 and outlined drum mixer cost 1906 within its existing baseline +10% guard. Package SHA-256: `9871fbac2dd2cf15885cffe319537475622c54528cfff00e025265e92fb8f4ab`. These static checks do not measure physical deadline margin.
 
 The global mix package was installed over USB on 2 December 2026; the installer confirmed reboot into `FM-1_900`.
+
+## Mix travel and ARP step editing — 3 December 2026
+
+Drums gain a further 3× (+9.5 dB) at each nonzero balance setting; PRESET now moves four balance units per click, for 32 clicks end to end. Main ARP SELECT chooses active steps and ALGORITHM sets OFF / ON / HOLD; HOLD uses the native tie scheduler. Other views keep their existing controls. ORIGINAL step edits preserve recorded pitches. V4 adds 64 generated step states (957 bytes); V1–V3 migrate with every generated step ON. Older firmware cannot read V4 saves.
+
+Browser build, native panel/playback/storage tests and WASM smoke, handoff, persistence and drum stress tests pass. Rendered ARP layout was inspected. The hardware image compiled at 448028 B with 62128 B data/BSS and passed image/RAM checks. Audio ISR cost was 7750/9670; outlined drum mixer cost was 1878. However, the unchanged key-scan timer budget failed: 41752 versus 25610 (+10% tolerance). A same-toolchain baseline with the previous headers passed at 26381. The key-scan source itself is unchanged, but generated register allocation and loop layout differ. No budget was relaxed and no updated hardware package was released or flashed. This compiler/static-budget regression needs resolution before device installation; physical mix audition remains pending.
+
+## Shared fractional sequence timing — 3 December 2026
+
+The arp previously rounded each step period down while the drum clock retained fractional samples, accumulating drift. The native scheduler now receives fractionally corrected elapsed samples; gates, ties and pitch generation still use the native scheduler. Tempo/rate changes retain arp step phase. Harmony now adopts live tempo edits immediately instead of waiting for slot entry. Native regression tests compare every drum/arp sixteenth boundary for 90 seconds at 30, 80, 97, 120, 137, 173 and 299 BPM, including the PLUCK ARP preset; all 16 straight/triplet rates are also checked against exact beat fractions. This verifies event scheduling, not perceived attack time for every envelope/effect. The user's immediate perceived mismatch remains unconfirmed.
+
+Browser build and native/WASM regression checks pass. The hardware image compiles (447472 B; data/BSS 62160 B); audio ISR static cost is 7826/9670. The key-scan static budget still blocks release (41816 versus 25610 with +10% tolerance). No new firmware was installed.
+
+## Verified hardware release and sync delay fixes — 3 December 2026
+
+The key-scan budget regression is resolved by retaining `fm1_input_tick` as a separate function. The native budget file is unchanged, and the required new input guard counts timer and scan together: 25181 + 220 = 25401 against the original 25610 budget (+10% tolerance). No scan work is hidden by outlining. Final hardware checks pass: image 447804 B; RAM data/BSS 62160 of 73728 B; pool 351800 of 368640 B; audio ISR static cost 7818/9670. All four outlined drum DSP guards also pass. These estimates do not measure physical deadline margin.
+
+A review found and fixed ARP cursor selection after recording a shorter ORIGINAL replacement take. A rendered-label regression verifies OFF/ON/HOLD text changes. Native and WASM tests cover the final mix, clock correction, persistence and save migration; the mixed-audio fixture now retains both buses after the encoder travel change. A storage validation mutation was rejected by the regression tests. Graphify was refreshed for review.
+
+A-SYNC TAP now converts the tapped milliseconds to a fitting musical division. If a slower tempo makes the selected division exceed the delay buffer, the panel selects the next shorter fitting division instead of leaving the echo silent. Tests cover a 500 ms tap at 120 BPM and a real one-second impulse echo after a 120-to-80 BPM decrease. Live and generated dry audio both remain audible in tests with REVERB, DELAY, CHORUS and DRIVE at zero. The user's reported missing dry signal has not been reproduced; no dry-mixer change is claimed.
+
+Final package: `build/hardware/omni-fmini-1-fm1-2.6.7.fwsc`, identity `FM-1_900`. SHA-256: `c39a222031c4fcbe5c3ff26fc2cd6bb08410f1898d5e2d1b2f00c0c139451465`. The previous installed package is retained locally at `.tools/firmware-backups/omni-before-2026-12-03.fwsc` (SHA-256 `9871fbac2dd2cf15885cffe319537475622c54528cfff00e025265e92fb8f4ab`). V4 performance saves migrate older records, but older firmware cannot read V4.
+
+USB installation of the final sync-delay package completed on 3 December 2026. The installer verified the package, wrote it through the loader, and confirmed reboot into `FM-1_900`. The device install includes the louder/shorter mix control, ARP OFF/ON/HOLD editing and status text, fractional clock correction, shorter-take cursor clamp and sync-delay fixes. Hands-on audition of dry sound and the latest sync delay remains pending.
