@@ -28,7 +28,7 @@ def main():
         shutil.rmtree(STAGE)
     shutil.copytree(UPSTREAM, STAGE, ignore=shutil.ignore_patterns(".git", "build", "docs", "__pycache__"))
     shutil.copytree(UPSTREAM / "build/gen", STAGE / "build/gen")
-    for header in ("omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h", "omni_store.h", "omni_mono.h", "omni_drums.h", "omni_drum_state.h", "omni_drum_ui.h"):
+    for header in ("omni_midi.h", "omni_preview.h", "omni_sequence.h", "omni_audio.h", "omni_notes.h", "omni_store.h", "omni_mono.h", "omni_drums.h", "omni_drum_state.h", "omni_drum_ui.h"):
         shutil.copyfile(ROOT / "desktop" / header, STAGE / "firmware/src" / header)
     shutil.copytree(ROOT / "desktop/vendor", STAGE / "firmware/src/vendor")
     core = STAGE / "firmware/src/core.h"
@@ -63,8 +63,8 @@ def main():
     seq = STAGE / "firmware/src/seq.c"
     sequence = seq.read_text()
     sequence = sequence.replace("static void events_block(uint32_t n)", '#ifdef OMNI_DESKTOP_PREVIEW\n#include "omni_audio.h"\n#endif\nstatic void events_block(uint32_t n)', 1)
-    sequence = sequence.replace("    if (song.playing)\n        song.tick++;", "    if (song.playing)\n        song.tick++;\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_audio_block(n, pr);\n#endif", 1)
-    sequence = sequence.replace("        seq_tick(&trk[i], seq_n);", "#ifdef OMNI_DESKTOP_PREVIEW\n        if(i!=2) seq_tick(&trk[i],seq_n);\n#else\n        seq_tick(&trk[i],seq_n);\n#endif", 1)
+    sequence = sequence.replace("    if (song.playing)\n        song.tick++;", "    if (song.playing)\n        song.tick++;\n#ifdef OMNI_DESKTOP_PREVIEW\n    omni_audio_block(n, pr, seq_n, clock_mode);\n#endif", 1)
+    sequence = sequence.replace("        seq_tick(&trk[i], seq_n);", "#ifdef OMNI_DESKTOP_PREVIEW\n        /* Omni owns playback; do not start hidden native tracks on USB Start. */\n        (void)i;\n#else\n        seq_tick(&trk[i],seq_n);\n#endif", 1)
     anchor = "static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t top, uint32_t len)"
     if sequence.count(anchor)!=1:
         raise SystemExit("Upstream step entry integration point changed")
@@ -73,6 +73,36 @@ def main():
     sequence = sequence.replace("    sus_clr(trk_index(t), note);", "    omni_live_on(t,note);\n    sus_clr(trk_index(t), note);", 1)
     sequence = sequence.replace("    rec_release(t, note);\n    arp_remove(t, note);", "    omni_live_off(t,note);\n    rec_release(t, note);\n    arp_remove(t, note);", 1)
     sequence = sequence.replace("    mute = song.grid == 2u ? ~0u", "    mute = od_editing ? ~0u : song.grid == 2u ? ~0u", 1)
+    sequence = '#include "omni_midi.h"\n' + sequence
+    # Only the generated sequence is exported; live keyboard MIDI stays upstream.
+    begin = sequence.index("static void seq_release(track_t *t)")
+    end = sequence.index("static void seq_tick(", begin)
+    section = sequence[begin:end].replace("trk_note_off(t,", "omni_seq_off(t,").replace("trk_note_on(t,", "omni_seq_on(t,")
+    sequence = sequence[:begin] + section + sequence[end:]
+    anchor = "        if (status >= 0xF8u) {"
+    sequence = sequence.replace(anchor, anchor + '\n            if(source==1u && (status==0xFAu || status==0xFBu)) {\n                status=0xFAu; /* Live resume restarts the Omni pattern. */\n                clock_mode=1; song.g[G_CLOCK]=1; midi_clock.mode=1;\n            }\n            if(clock_mode==source) {\n                if(status==0xFAu) os_request=1;\n                else if(status==0xFCu) os_request=2;\n            }', 1)
+    clock = STAGE / "firmware/src/midi_clock.c"
+    clock_text = clock.read_text()
+    anchor = "                for (i = 0; i < NTRK; i++) {"
+    if clock_text.count(anchor) != 1:
+        raise SystemExit("Upstream MIDI clock rescale integration point changed")
+    clock.write_text(clock_text.replace(anchor, anchor + "\n                    if(i==2) continue; /* Omni rescales with full precision. */", 1))
+    usb_source = STAGE / "firmware/src/usb.c"
+    usb_text = usb_source.read_text()
+    realtime = """    if (cin == 0xFu && (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu)) {
+        midi_enqueue(0xFu | st << 8, 1u);
+        return;
+    }
+"""
+    if usb_text.count(realtime) != 1:
+        raise SystemExit("Upstream USB realtime parser integration point changed")
+    usb_text = usb_text.replace(realtime, "", 1)
+    anchor = "    if (cin >= 4u && cin <= 7u) {"
+    if usb_text.count(anchor) != 1:
+        raise SystemExit("Upstream USB SysEx parser integration point changed")
+    # Accept realtime in either single-byte encoding before the SysEx CIN range.
+    realtime = realtime.replace("cin == 0xFu &&", "(cin == 0xFu || cin == 5u) &&")
+    usb_source.write_text(usb_text.replace(anchor, realtime + anchor, 1))
     seq.write_text(sequence)
     web = STAGE / "web/emu/felucca_web.c"
     browser = web.read_text().replace("EXPORT uint32_t web_playing(void) { return song.playing; }", "EXPORT uint32_t web_playing(void) { return os_running; }\nEXPORT uint32_t web_chord_step(void) { return os_playhead; }\nEXPORT uint32_t web_chord_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[1].v[i].gate != 0; return n; }\nEXPORT uint32_t web_live_voices(void) { uint32_t n=0,i; for(i=0;i<NVOICE;i++) n += trk[0].v[i].gate != 0; return n; }")
@@ -107,6 +137,16 @@ def main():
     text = text.replace(anchor, "        song.g[G_DRREV] = (int16_t)best;\n"
         "        if(song.g[G_DTIME]==7) dly_time_convert(1); /* TAP's ms -> synced division. */\n"
         "        fmg_gdirty = 1;", 1)
+    anchor = "    fa_clk_apply();                                         /* MIDI CLOCK: the setting is the global CLK */"
+    if text.count(anchor) != 1:
+        raise SystemExit("Upstream panel clock integration point changed")
+    # The ISR selects USB on Start. The panel mirrors it; only explicit edits
+    # and boot settings write the mode, never every pass of the main loop.
+    text = text.replace(anchor, "    fa_clk=(uint8_t)song.g[G_CLOCK]; /* Mirror USB auto-sync. */", 1)
+    anchor = "    fa_cfg_load();"
+    if text.count(anchor) != 1:
+        raise SystemExit("Upstream saved clock integration point changed")
+    text = text.replace(anchor, anchor + "\n    fa_clk_apply();", 1)
     app.write_text(text)
     # Both targets compile the same integration; only the hardware has an audio ISR.
     for path in (fx, seq, app):
@@ -165,6 +205,10 @@ def main():
     run(str(tests/"sync"))
     run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1",
         "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
+        "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/midi_sync_test.c"), "-lm", "-o", str(tests/"midi-sync"))
+    run(str(tests/"midi-sync"))
+    run("cc", "-O1", "-w", "-DOMNI_FIRMWARE=1" if hardware else "-DOMNI_DESKTOP_PREVIEW=1",
+        "-I"+str(STAGE/"build/gen"), "-I"+str(STAGE/"firmware/hal"),
         "-I"+str(STAGE/"firmware/src"), "-I"+str(STAGE/"tests"), str(ROOT/"desktop/tests/fx_routing_test.c"), "-lm", "-o", str(tests/"fx-routing"))
     run(str(tests/"fx-routing"))
     run("cc", "-std=c11", "-Wall", "-Wextra", "-Idesktop", "-I"+str(STAGE/"firmware/src"),
@@ -179,6 +223,7 @@ def main():
         run(sys.executable, "tests/target_budget.py", "build/felucca.dis", "tests/target_budget.txt", cwd=STAGE)
         run(sys.executable, str(ROOT/"desktop/tests/drum_budget.py"))
         run(sys.executable, str(ROOT/"desktop/tests/input_budget.py"))
+        run(sys.executable, str(ROOT/"desktop/tests/midi_budget.py"))
         destination = ROOT / "build/hardware"
         destination.mkdir(parents=True, exist_ok=True)
         for package in (STAGE / "build").glob("*.fwsc"):
@@ -209,7 +254,7 @@ def main():
     page = OUT / "index.html"
     html = page.read_text().replace("const STORE = \"fmini-emu-flash\"", "const STORE = \"omni-desktop-preview-flash\"")
     html = html.replace("</head>", "<style>header.nav nav{display:none}.preview-note{max-width:64em;margin:0 auto 16px;padding:12px;border:1px solid #e0752b;color:#ece4d0}</style></head>")
-    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on SEQ and the edit step on the main ARP view; ALGORITHM sets ARP steps OFF / ON / HOLD. Other ARP views use SELECT to focus a control. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on other ARP views. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. Hold HOME to toggle DRUMS: ALGORITHM chooses a lane, SELECT a slot, K1 edits its hit, K2 level, K3 tune, K4 decay. PRESET balances synth/drums (left/right), 32 clicks end to end. REC randomises that lane; white keys toggle its slots. Tap HOME for synth sound controls. Held live keys override the mono arp; drums play alongside. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
+    html = html.replace("<main>", '<main><p class="preview-note"><strong>FMini-1 chord-directed sequence.</strong> SEQ cycles silent chord grid / slot options / progression. ARP cycles note sequence / note options / playback options. SELECT chooses the edit slot on SEQ, followed by START and LENGTH on the chord grid (ALGORITHM edits either), and the edit step on the main ARP view; ALGORITHM sets ARP steps OFF / ON / HOLD. Other ARP views use SELECT to focus a control. Slot options includes inversion, borrow, mode and ARP RESET / CONTINUE / ADAPT. Chord-grid K1-K4 edit Degree, Size (DYAD through 13TH), OMIT (OFF/3RD/5TH/BOTH), and Beats. K1-K4 edit their displayed options; ALGORITHM edits ROOT on slot options, K1 on other SEQ views, or the focused control on other ARP views. PLAY starts/stops both clocks. In CHORD mode, note count sets pattern length and pitches follow the chord. In ORIGINAL mode, REC and the keyboard record literal pitches; SELECT inserts rests or goes back, and holding REC clears. Hold HOME to toggle DRUMS: ALGORITHM chooses a lane, SELECT a slot, K1 edits its hit, K2 level, K3 tune, K4 decay. PRESET balances synth/drums (left/right), 32 clicks end to end. REC randomises that lane; white keys toggle its slots. Tap HOME for synth sound controls. Held live keys override the mono arp; drums play alongside. Stop playback and release keys; wait for SAVED before switching off. Chords, arp settings and recorded notes restore on power-on.</p>')
     html = html.replace("function loadNode(n, wasm, st)", "function loadNode(n, wasm, st, state)", 1)
     html = html.replace("master: masterValue }, [wasm]", "master: masterValue, state }, state ? [wasm, state.memory] : [wasm]", 1)
     html = html.replace("async function startWorklet(ac, wasm)", "async function startWorklet(ac, wasm, state)", 1)

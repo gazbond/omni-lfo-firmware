@@ -49,16 +49,16 @@ static void od_trigger(uint32_t lane) {
     }
     od_hits[lane]++;
 }
-static __attribute__((noinline)) void od_clock(uint32_t n,uint8_t fresh) {
+static __attribute__((noinline)) void od_clock(uint64_t units,uint8_t fresh) {
     if(!os_running) {if(od_running || od_busy()) od_stop();return;}
     uint64_t period=(uint64_t)FS*60u;
     if(fresh || !od_running) {od_stop();od_running=1;od_step=15;od_phase=period;}
-    /* CTL <= 32 and BPM <= 300: at most one sixteenth boundary per block. */
+    /* Drain any external clock catch-up one hit per render block. */
     if(od_phase>=period) {
         od_revision++;od_phase-=period;od_step=(uint8_t)((od_step+1)&15u);
         for(uint32_t lane=0;lane<4;lane++) if(od_lanes[lane].mask&(1u<<od_step)) od_trigger(lane);
     }
-    od_phase+=(uint64_t)n*os_bpm*4u;
+    od_phase+=units*4u;
 }
 static __attribute__((noinline)) void od_mix(int32_t *l,int32_t *r,int32_t *w,uint32_t n) {
     omni_mono_mix(l,r,n);

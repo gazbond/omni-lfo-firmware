@@ -16,7 +16,9 @@ const press=(e,b)=>{e.web_buttons(1<<b);run(e,1);e.web_buttons(0);run(e,1);};
 const turn=(e,r,n)=>{e.web_enc(r,n);run(e,1);};
 const flash=e=>new Uint8Array(e.memory.buffer,e.web_nor(),e.web_nor_size()).slice();
 const e=await boot();
-press(e,9); turn(e,6,-5); turn(e,3,2); // three chord slots; first slot degree III
+press(e,9); turn(e,0,8); turn(e,1,4); // focus START and choose slot 5
+turn(e,0,1); turn(e,1,-1); // LENGTH 3
+turn(e,0,1); turn(e,3,2); turn(e,4,4); turn(e,5,3); // degree III, 13TH, OMIT BOTH
 press(e,9); turn(e,6,2); // CONTINUE
 press(e,9); turn(e,3,5); turn(e,4,1); turn(e,5,7); turn(e,6,-3); // key, minor, BPM, transpose
 press(e,8); turn(e,3,-11); turn(e,4,3); turn(e,5,20); turn(e,6,2); // notes, rate, gate, order

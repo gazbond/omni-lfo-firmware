@@ -3,7 +3,7 @@
 #include "omni_notes.h"
 static uint8_t on_active, on_previous_source;
 static uint32_t on_triggers, on_event, on_seen_entry;
-static uint8_t on_harmony[6], on_harmony_count, on_muted;
+static uint8_t on_harmony[7], on_harmony_count, on_muted;
 static uint32_t on_clock_fraction, on_clock_period;
 static uint8_t on_clock_division;
 /* Called exactly once at each native step boundary, including one-note loops. */
@@ -61,35 +61,60 @@ static void omni_note_start(track_t *t)
 /* Feed the native scheduler fractional, tempo-derived elapsed time. Its whole-
  * sample division otherwise loses a fraction of a sample on EVERY event, while
  * the drum clock retains it. Keep native notes, gates and ties unchanged. */
-static uint32_t omni_note_elapsed(track_t *t,uint32_t n)
+static uint32_t omni_note_elapsed(track_t *t,uint32_t n,uint64_t units,uint32_t external)
 {
     static const uint8_t numerator[]={1,1,1,1,1,1,2,4,8,16,4,2,1,8,16,32};
     static const uint8_t denominator[]={1,2,4,8,3,6,1,1,1,1,3,3,12,3,3,3};
     uint32_t period=div_samples(on_division);
     if(on_clock_period && (on_clock_period!=period || on_clock_division!=on_division)) {
+        /* Native MIDI's Q12 ratio truncates on every tempo estimate. Use the
+         * exact period ratio here, preserving the fractional elapsed remainder. */
+        uint32_t bias=external ? on_clock_period/2u : 0;
         if(t->seq_pos<0x7FFFFFFFu)
-            t->seq_pos=(uint32_t)((uint64_t)t->seq_pos*period/on_clock_period);
-        t->seq_off=(uint32_t)((uint64_t)t->seq_off*period/on_clock_period);
-        on_clock_fraction=0;
+            t->seq_pos=(uint32_t)(((uint64_t)t->seq_pos*period+bias)/on_clock_period);
+        t->seq_off=(uint32_t)(((uint64_t)t->seq_off*period+bias)/on_clock_period);
+        on_clock_fraction=external && on_clock_division==on_division ?
+            (uint32_t)((uint64_t)on_clock_fraction*period/on_clock_period) : 0;
     }
     on_clock_period=period;on_clock_division=on_division;
     if(t->seq_pos>=0x7FFFFFFFu) return n; /* First event establishes time zero. */
     uint32_t divisor=FS*60u*numerator[on_division];
     /* n <= CTL (32), BPM <= 300: this product plus the remainder fits uint32_t
      * even for the longest division (32/3 quarter notes). One divide per block. */
-    uint32_t elapsed=on_clock_fraction+n*os_bpm*denominator[on_division]*period;
-    uint32_t ticks=elapsed/divisor;
-    on_clock_fraction=elapsed-ticks*divisor;
+    uint32_t ticks;
+    if(external) {
+        /* Clock interpolation can catch up by more than one render block. */
+        uint64_t elapsed=on_clock_fraction+units*denominator[on_division]*period;
+        ticks=(uint32_t)(elapsed/divisor);
+        on_clock_fraction=(uint32_t)(elapsed-(uint64_t)ticks*divisor);
+    } else {
+        uint32_t elapsed=on_clock_fraction+n*os_bpm*denominator[on_division]*period;
+        ticks=elapsed/divisor;
+        on_clock_fraction=elapsed-ticks*divisor;
+    }
     return ticks;
 }
-static void omni_audio_block(uint32_t n, uint32_t panic)
+static __attribute__((noinline)) void omni_audio_block(uint32_t n, uint32_t panic, uint32_t elapsed, uint32_t external)
 {
     track_t *t=&trk[2];
     if((panic&4u) && os_running) os_request=2;
+    if(external && !song.playing) os_request=2;
     uint8_t starting=os_request==1;
-    os_tick(n,FS); /* Resolve harmony before notes on a coincident boundary. */
+    if(starting) omni_clock_remainder=0;
+    uint64_t units=(uint64_t)n*os_bpm;
+    if(external) {
+        os_bpm=(uint16_t)song.g[G_BPM];
+        uint64_t scaled=(uint64_t)elapsed*FS*60u+omni_clock_remainder;
+        units=scaled/beat_samples();omni_clock_remainder=scaled%beat_samples();
+    }
+    omni_midi_poll(n,os_request==2);
+    os_tick_units(units,FS); /* Resolve harmony before notes on a coincident boundary. */
+    omni_midi_chord(starting);
     song.g[G_BPM]=os_bpm;
-    od_clock(n,starting);
+    uint32_t hits[4];memcpy(hits,od_hits,sizeof hits);
+    od_clock(units,starting);
+    for(uint32_t lane=0;lane<4;lane++)
+        if(hits[lane]!=od_hits[lane]) omni_midi_drum(lane);
     if(!os_running) {
         seq_release(t); trk_all_off(t); on_active=0; return;
     }
@@ -130,5 +155,5 @@ static void omni_audio_block(uint32_t n, uint32_t panic)
     }
     /* Reuse native scheduling and gate semantics. Other native tracks stay stopped. */
     uint8_t playing=song.playing; song.playing=1;
-    seq_tick(t,omni_note_elapsed(t,n)); song.playing=playing;
+    seq_tick(t,omni_note_elapsed(t,external ? elapsed : n,units,external)); song.playing=playing;
 }

@@ -91,5 +91,17 @@ int main(void)
     assert(omni_store_dirty && omni_store_error && erases==before);
     assert(st_sector(OBJ_OMNI,0)==0xBA000 && st_sector(OBJ_OMNI,1)==0xBB000);
     assert(st_sector(OBJ_PRESET_LAST,1)==0xB9000 && st_sector(OBJ_PROJECT0,0)==0x97000);
+    os_set_length(8); os_set_start(4); os_steps[2].notes=7; os_steps[2].omit=3;
+    omni_store_encode(got); os_set_start(0); os_steps[2].notes=3;
+    assert(omni_store_decode(got,sizeof got));
+    assert(os_start==4 && os_length==4 && os_steps[2].notes==7 && os_steps[2].omit==3);
+    memcpy(invalid,got,sizeof got); invalid[OMNI_STORE_V4_SIZE]=16;
+    assert(!omni_store_decode(invalid,sizeof invalid));
+    assert(os_start==4);
+    memcpy(invalid,got,sizeof got); invalid[OMNI_STORE_V4_SIZE+1]=4;
+    assert(!omni_store_decode(invalid,sizeof invalid));
+    uint8_t v4[OMNI_STORE_V4_SIZE]; memcpy(v4,expected,sizeof v4);
+    v4[4]=4; v4[6]=sizeof v4&255; v4[7]=sizeof v4>>8;
+    assert(omni_store_decode(v4,sizeof v4) && !os_start && !os_steps[2].omit);
     puts("performance storage: round trip, hidden slots, recorded notes, idle gating, validation and torn-write recovery OK");
 }

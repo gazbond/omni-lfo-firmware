@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 CAPTURES = [
     (100, 'seq/chord-grid', 'SEQ: chord grid'),
+    (112, 'seq/loop-settings', 'SEQ: Start / Length / OMIT'),
     (101, 'seq/slot-options-adapt', 'SEQ: slot options / ADAPT'),
     (102, 'seq/progression', 'SEQ: progression'),
     (103, 'arp/note-sequence', 'ARP: note sequence / ORIGINAL'),
@@ -28,7 +29,7 @@ def main():
                if not (source / f'fa_{number}.ppm').is_file()]
     if missing:
         raise SystemExit('Run python desktop/build.py --test-only first; missing: ' + str(missing[0]))
-    sheet = Image.new('RGB', (720, 1060), (20, 20, 20))
+    sheet = Image.new('RGB', (720, ((len(CAPTURES)+2)//3)*265), (20, 20, 20))
     labels = ImageDraw.Draw(sheet)
     for index, (number, name, label) in enumerate(CAPTURES):
         with Image.open(source / f'fa_{number}.ppm') as frame:

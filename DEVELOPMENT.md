@@ -133,3 +133,42 @@ A-SYNC TAP now converts the tapped milliseconds to a fitting musical division. I
 Final package: `build/hardware/omni-fmini-1-fm1-2.6.7.fwsc`, identity `FM-1_900`. SHA-256: `c39a222031c4fcbe5c3ff26fc2cd6bb08410f1898d5e2d1b2f00c0c139451465`. The previous installed package is retained locally at `.tools/firmware-backups/omni-before-2026-12-03.fwsc` (SHA-256 `9871fbac2dd2cf15885cffe319537475622c54528cfff00e025265e92fb8f4ab`). V4 performance saves migrate older records, but older firmware cannot read V4.
 
 USB installation of the final sync-delay package completed on 3 December 2026. The installer verified the package, wrote it through the loader, and confirmed reboot into `FM-1_900`. The device install includes the louder/shorter mix control, ARP OFF/ON/HOLD editing and status text, fractional clock correction, shorter-take cursor clamp and sync-delay fixes. Hands-on audition of dry sound and the latest sync delay remains pending.
+
+
+## Ableton USB clock and MIDI output — 11 December 2026
+
+Incoming USB Start/Continue automatically selects USB clock and restarts Omni from the pattern beginning. Live owns tempo and Start/Stop; clock loss over 500 ms stops playback. Harmony and drums advance in fractional beat units from the native MIDI clock, and the native arp consumes fractionally corrected external elapsed time. Omni rescales its arp phase with an exact period ratio instead of the native Q12 ratio, preventing accumulated drift from repeated tempo estimates. Native hidden sequencer tracks remain stopped. The arp exports notes on channel 1; kick/snare/tom/shaker export notes 36/38/45/82 on channel 10, with 10 ms gates. Pending note-offs retry after USB queue congestion. GLO's MIDI CLOCK display reflects automatic USB selection; OFF restores standalone operation. Arrangement position/SPP is not implemented.
+
+The new integration test feeds packets through the real native MIDI queue and checks outgoing packets, paired note-offs, 90 seconds of 120→90→173 BPM changes, shared arp/drum phase, Start/Stop/Continue, clock loss, source filtering, full-queue recovery and ORIGINAL playback. ASan/UBSan also pass. The scheduler and chord timing are kept out of line to avoid misleading nested-loop counts caused by compiler cold-branch layout. `desktop/tests/midi_budget.py` adds their costs, MIDI cleanup and any separately emitted MIDI helpers back to the native audio ISR, against its unchanged 9670 budget (+10% tolerance). Combined cost is 8805; the original upstream, drum DSP and input scan guards also pass. Image: 448944 B; RAM data/BSS: 62176/73728 B; pool: 351800/368640 B. Static checks do not measure physical timing margin.
+
+Package: `build/hardware/omni-fmini-1-fm1-2.6.7.fwsc`; SHA-256: `1a41ed6fb3a34032a76efb7f116796abc2df3b8c05045175fe853164c6419bff`. USB installation completed on 11 December 2026 through the FoMni FM-1 MIDI port. The installer checked the package, completed the loader write and confirmed reboot into FM-1_900 (exit 0). Physical MIDI/Ableton timing verification remains pending. Live setup is documented in desktop/README.md.
+
+
+### USB sync panel-loop correction — 11 December 2026
+
+Physical testing exposed a gap in the first regression: the test exercised the audio event loop without interleaving the panel loop. `fa_input()` reapplied the panel's stale clock preference on every pass, undoing the USB mode chosen by Start. The device therefore reverted to its internal tempo and ignored subsequent USB Stop. The panel now mirrors the active clock mode; saved preferences apply once at boot, and explicit menu edits still apply immediately. The regression reproduces the failure before the fix and now runs 90 seconds of USB endpoint packets with panel polling between audio blocks. Both CIN 0xF and alternate CIN 5 realtime packets are accepted before SysEx parsing; SysEx endings retain their existing path.
+
+Native, ASan/UBSan and browser/WASM regressions pass. Hardware guards remain unchanged and pass: combined scheduler cost 8805/9670 (+10% tolerance), input timer+scan cost 26553/25610 (+10% tolerance), image 448964 B, RAM data/BSS 62176/73728 B. Package SHA-256: `04f86fa4919c686628469f2f9144050901e5865920a893a309ee73d4a3acda0e`.
+
+
+The corrected package was flashed successfully and the installer confirmed reboot into FM-1_900. A physical USB test from this Mac confirmed Start at 60 BPM, Continue at 180 BPM, and Stop after each segment. The same saved pattern emitted 9 arp note-ons in three seconds at 60 BPM and 27 at 180 BPM; both 800 ms post-Stop windows contained only final note-offs and zero new note-ons. Live itself runs on the user's other computer and remains their final integration check. Physical probe output is retained locally at `.tools/ableton-midi-physical-fixed.log`.
+
+## Chord loop and omission controls — 13 December 2026
+
+Chord-grid knobs now edit Degree, Size (DYAD through 13TH), OMIT (OFF / 3RD / 5TH / BOTH), and Beats. SELECT walks the active chords, then START and LENGTH; ALGORITHM edits the focused loop setting. Start plus Length is bounded by slot 16. Omission removes chord degrees before inversion, retaining the root. Progression Transpose is preserved. V5 performance records are 974 bytes; V1–V4 migrate with Start 1 and Omit Off. Older firmware cannot load V5 records.
+
+Native panel, sequence, storage, audio, sync and MIDI checks pass, as do browser WASM playback, audio handoff, power-cycle persistence and drum tests. The resolver also passes ASan/UBSan. Actual renderer captures are in docs/screenshots/seq/loop-settings.png. Hardware build and existing resource guards pass: image 450152 B, data/BSS 62192 of 73728 B, pool 351800 of 368640 B. Package SHA-256: ca40c830a097b96ab9a1b9898f50ac95798e4246abd588a0a416e440348f5416. No device installation was performed; physical controls/audio remain to be checked on hardware.
+
+USB installation completed on 13 December 2026 for the chord loop/OMIT package (SHA-256 ca40c830a097b96ab9a1b9898f50ac95798e4246abd588a0a416e440348f5416). The installer wrote the update and verified reboot into FM-1_900 on FoMni FM-1. Physical audition and control checks remain for the user.
+
+The Start correction preserves the final chord when changing Start, so moving Start forward shortens Length and moving it back restores those slots. Skipped chords remain visible in grey. Sequence, panel, persistence and browser checks pass; the hardware build and resource guards pass. Corrected package SHA-256: 11e98aee560921ff5b4a8590dcc48d88938def7f1616ae8d77071afaa596f105.
+
+The Start-trimming correction was installed over USB on 13 December 2026; the installer confirmed reboot into FM-1_900.
+
+## USB block chords — 13 December 2026
+
+Resolved block chords now emit directly on USB MIDI channel 2 at velocity 100, without triggering the synth. Each PLAY slot releases the preceding chord and starts its resolved notes; HOLD sustains, REST/Stop/clock loss release. Queue congestion retains ownership until note-offs are queued and admits a replacement only when all its note-ons fit. Channel 1 arp and channel 10 drums remain independent. Tests cover USB packets, silent hidden synth voices, omission/13ths, HOLD/REST, congestion and Stop, alongside the existing browser and native suites. Hardware build/resource checks pass: image 450496 B, RAM data/BSS 62208 of 73728 B, pool 351800 of 368640 B; combined scheduler guard 9383 within the existing budget. Package SHA-256: 6dc71138aaed82a12f588c17467ff20322bf267ff6e78bdd097d3dd7bfc97885. Physical MIDI reception/audition remains to be checked.
+
+The channel 2 block-chord package was installed over USB on 13 December 2026; the installer confirmed reboot into FM-1_900.
+
+The user confirmed the complete setup is working on 13 December 2026, including Ableton sync with the installed channel 2 chord firmware.

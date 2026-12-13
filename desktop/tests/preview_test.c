@@ -70,15 +70,26 @@ int main(int argc,char **argv)
     }
     fpress(B_REC); assert(!fa_sq_rec && omni_page==OMNI_OFF);
     fpress(B_SEQ); assert(omni_page==OMNI_SEQ && !omni_view);
-    fturn(EN_K4,-6); assert(os_length==2 && omni_store_dirty);
+    fturn(EN_SELECT,8); assert(omni_cursor==16);
+    fturn(EN_SELECT,1); assert(omni_cursor==17);
+    fturn(EN_ALGO,-6); assert(os_length==2 && omni_store_dirty);
+    fturn(EN_SELECT,1); assert(omni_slot==0 && omni_cursor==0);
     fturn(EN_SELECT,1); assert(omni_slot==1);
     ui.force=1; fa_draw();
     assert(host_screen[84u*240u+74u]==swap16(FA_CR)); /* Selected slot has a solid cream fill. */
     uint8_t first_degree=os_steps[0].degree;
     fturn(EN_K1,1); assert(os_steps[1].degree==6 && os_steps[0].degree==first_degree);
     fturn(EN_K1,-1);
-    fturn(EN_SELECT,1); assert(omni_slot==0);
-    fturn(EN_K3,-3); assert(os_steps[0].beats==1);
+    fturn(EN_SELECT,1); assert(omni_cursor==16);
+    fturn(EN_ALGO,4); assert(os_start==1 && os_length==1 && omni_slot==1);
+    fturn(EN_ALGO,-4); assert(!os_start);
+    fturn(EN_SELECT,2); assert(omni_slot==0 && !omni_cursor);
+    fturn(EN_K2,4); assert(os_steps[0].notes==7);
+    fturn(EN_K2,-5); assert(os_steps[0].notes==2);
+    fturn(EN_K2,1); assert(os_steps[0].notes==3);
+    for(int i=1;i<=3;i++) { fturn(EN_K3,1); assert(os_steps[0].omit==i); }
+    fturn(EN_K3,-3); assert(!os_steps[0].omit);
+    fturn(EN_K4,-3); assert(os_steps[0].beats==1);
     fpress(B_SEQ); assert(omni_view==1);
     fturn(EN_SELECT,1); assert(omni_slot==1 && omni_cursor==0);
     fturn(EN_K1,1); assert(os_steps[1].inversion==1 && !os_steps[0].inversion);
@@ -183,7 +194,7 @@ int main(int argc,char **argv)
     /* Loop reset/continue walks a three-tone pool across five-event patterns. */
     on_source=0; on_length=5; on_order=0; on_low=48; on_high=55;
     os_key=os_minor=0; os_transpose=0; os_set_length(1);
-    os_steps[0]=(os_step_t){0,16,3,OS_PLAY,0,0,0,OS_ARP_ADAPT};
+    os_steps[0]=(os_step_t){0,16,3,OS_PLAY,0,0,0,OS_ARP_ADAPT,0};
     for(int continuing=0;continuing<2;continuing++) {
         on_loop_continue=continuing; os_request=1; events_block(32);
         const uint8_t reset[]={48,52,55,48,52,48,52};
@@ -286,6 +297,10 @@ int main(int argc,char **argv)
     for(int i=0;i<1000 && trk[2].seq_idx==1;i++) events_block(32);
     assert(trk[2].seq_idx==2 && !trk[2].seq_n);
     memset(on_step_mode,0,sizeof on_step_mode);
+    os_request=2; events_block(32);
+    omni_open(OMNI_SEQ); os_set_length(8); os_set_start(4); omni_slot=4; omni_cursor=16;
+    os_steps[4].notes=7; os_steps[4].omit=3;
+    ui.force=1; fa_draw(); dump(out,112);
     puts("panel: six views, arp loop/chord behavior, silent chords, native recording/rest/back/clear, source isolation and STOP OK");
     return 0;
 }

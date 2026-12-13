@@ -1,6 +1,6 @@
 # Current firmware screenshots
 
-The current interface, captured 2 December 2026 from the firmware C renderer. These are lossless 240 × 240 framebuffer captures, not mockups or photographs of the device. SEQ and ARP each have three views; hold HOME opens the four-lane drum editor. The additional captures show their current options.
+The current interface, refreshed 13 December 2026 from the firmware C renderer. These are lossless 240 × 240 framebuffer captures, not mockups or photographs of the device. SEQ and ARP each have three views; hold HOME opens the four-lane drum editor. The additional captures show their current options.
 
 ![Current screens and options](overview.png)
 
@@ -9,6 +9,7 @@ The current interface, captured 2 December 2026 from the firmware C renderer. Th
 | Screen or state | Screenshot |
 |---|---|
 | Chord grid | [Chord grid](seq/chord-grid.png) |
+| Start / Length, 13th size and OMIT BOTH | [Loop settings](seq/loop-settings.png) |
 | Slot options: ADAPT | [Follow chord, keep step](seq/slot-options-adapt.png) |
 | Slot options: RESET | [New chord, first note](seq/slot-options-reset.png) |
 | Slot options: CONTINUE | [Keep pitches and step](seq/slot-options-continue.png) |
